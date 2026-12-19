@@ -1,0 +1,697 @@
+import { CATEGORIES, HOLD_CHOICES } from './data.js';
+import { store, parseYouTubeId, thumb } from './store.js';
+import { holdable } from './hold.js';
+import { createPlayer, STATE } from './youtube.js';
+import { ART, ICONS } from './art.js';
+
+{
+  const $ = (sel, root = document) => /** @type {HTMLElement} */ (root.querySelector(sel));
+  const $$ = (sel, root = document) => /** @type {HTMLElement[]} */ ([...root.querySelectorAll(sel)]);
+  const esc = (s) =>
+    String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  const catById = (id) => CATEGORIES.find((c) => c.id === id) ?? CATEGORIES[0];
+  const holdSeconds = () => store.settings.holdSeconds;
+  const fmt = (t) => {
+    const s = Math.max(0, Math.floor(t));
+    const h = Math.floor(s / 3600);
+    const m = Math.floor((s % 3600) / 60);
+    const sec = String(s % 60).padStart(2, '0');
+    return h ? `${h}:${String(m).padStart(2, '0')}:${sec}` : `${m}:${sec}`;
+  };
+
+  /* ---------- Symbole in die statischen Knöpfe setzen ---------- */
+  $$('[data-icon]').forEach((el) => el.insertAdjacentHTML('afterbegin', ICONS[el.dataset.icon] ?? ''));
+  $$('.hold').forEach((el) => el.insertAdjacentHTML('beforeend', '<span class="ring" aria-hidden="true"></span>'));
+
+  /* ---------- Toast ---------- */
+  const toastEl = $('#toast');
+  let toastTimer = 0;
+  /** @param {string} text @param {{ label: string, run: () => void }} [action] */
+  function toast(text, action) {
+    clearTimeout(toastTimer);
+    toastEl.innerHTML = `<span>${esc(text)}</span>${action ? `<button type="button">${esc(action.label)}</button>` : ''}`;
+    if (action) {
+      toastEl.querySelector('button').addEventListener('click', () => {
+        action.run();
+        toastEl.hidePopover?.();
+      });
+    }
+    // Als Popover liegt der Toast in der obersten Ebene. Ist der Eltern-Dialog offen,
+    // muss er darin hängen – sonst wäre er wie alles außerhalb des Dialogs nicht bedienbar.
+    const dialog = /** @type {HTMLDialogElement} */ (document.getElementById('settings'));
+    const host = dialog.open ? dialog : document.body;
+    try {
+      if (toastEl.matches(':popover-open')) toastEl.hidePopover();
+      if (toastEl.parentElement !== host) host.append(toastEl);
+      toastEl.showPopover();
+    } catch {
+      /* Browser ohne Popover-API */
+    }
+    toastTimer = setTimeout(() => toastEl.hidePopover?.(), action ? 6000 : 3200);
+  }
+
+  /* ---------- Startseite: Kategorien und Videos ---------- */
+  const catsEl = $('#cats');
+  const gridEl = $('#grid');
+  let currentCat = store.lastCategory;
+
+  function renderCats() {
+    catsEl.innerHTML = CATEGORIES.map(
+      (c) => `
+      <button class="cat" role="tab" id="tab-${c.id}" data-cat="${c.id}" aria-controls="panel"
+        aria-selected="${c.id === currentCat}" tabindex="${c.id === currentCat ? 0 : -1}"
+        style="--c:${c.color};--on:${c.ink}">
+        <span class="cat-art">${ART[c.id]()}</span>
+        <span class="cat-name">${esc(c.name)}</span>
+      </button>`,
+    ).join('');
+  }
+
+  function renderGrid() {
+    const cat = catById(currentCat);
+    const list = store.videos(cat.id);
+    const panel = $('#panel');
+    panel.style.setProperty('--c', cat.color);
+    panel.style.setProperty('--on', cat.ink);
+    panel.setAttribute('aria-labelledby', `tab-${cat.id}`);
+    $('#catTitle').textContent = cat.name;
+    $('#catCount').textContent = list.length === 1 ? '1 Video' : `${list.length} Videos`;
+    $('#catArt').innerHTML = ART[cat.id]();
+    gridEl.innerHTML = list.length
+      ? list
+          .map(
+            (v, i) => `
+        <li>
+          <button class="card" type="button" data-index="${i}" aria-label="${esc(v.title)} abspielen">
+            <span class="thumb">
+              <img src="${thumb(v.id)}" alt="" loading="${i < 4 ? 'eager' : 'lazy'}" decoding="async" draggable="false" referrerpolicy="no-referrer">
+              <span class="play" aria-hidden="true">${ICONS.play}</span>
+            </span>
+            <span class="card-title">${esc(v.title)}</span>
+          </button>
+        </li>`,
+          )
+          .join('')
+      : `<li class="empty"><p>Hier sind gerade keine Videos.</p><p>Im Eltern-Bereich kannst du welche hinzufügen.</p></li>`;
+  }
+
+  /** @param {string} id @param {boolean} [focus] */
+  function selectCat(id, focus = false) {
+    currentCat = id;
+    store.setLastCategory(id);
+    $$('.cat', catsEl).forEach((b) => {
+      const on = b.dataset.cat === id;
+      b.setAttribute('aria-selected', String(on));
+      b.tabIndex = on ? 0 : -1;
+      if (on) {
+        if (focus) b.focus();
+        b.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      }
+    });
+    renderGrid();
+  }
+
+  catsEl.addEventListener('click', (e) => {
+    const b = /** @type {HTMLElement} */ (e.target).closest('.cat');
+    if (b) selectCat(b.dataset.cat);
+  });
+
+  catsEl.addEventListener('keydown', (e) => {
+    const keys = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
+    if (!(e.key in keys) && e.key !== 'Home' && e.key !== 'End') return;
+    e.preventDefault();
+    const i = CATEGORIES.findIndex((c) => c.id === currentCat);
+    const n = CATEGORIES.length;
+    const next = e.key === 'Home' ? 0 : e.key === 'End' ? n - 1 : (i + keys[e.key] + n) % n;
+    selectCat(CATEGORIES[next].id, true);
+  });
+
+  gridEl.addEventListener('click', (e) => {
+    const card = /** @type {HTMLElement} */ (e.target).closest('.card');
+    if (card) openPlayer(currentCat, Number(card.dataset.index), card);
+  });
+
+  // Lange drücken auf Bildern öffnet kein Menü – gut für kleine Finger.
+  document.addEventListener('contextmenu', (e) => {
+    if (!(/** @type {HTMLElement} */ (e.target).closest('input, textarea'))) e.preventDefault();
+  });
+
+  /* ---------- Player ---------- */
+  const playerEl = $('#player');
+  const coverEl = $('#cover');
+  const hintEl = $('#hint');
+  const soundEl = $('#tapSound');
+  const fillEl = $('#fill');
+  const timeEl = $('#time');
+  const btnPlay = $('#btnPlay');
+  const btnMute = $('#btnMute');
+  const btnFs = $('#btnFs');
+
+  const session = {
+    open: false,
+    /** @type {(import('./data.js').Video)[]} */
+    queue: [],
+    index: 0,
+    catId: '',
+    started: false,
+    autoMuted: false,
+    userMuted: false,
+    errors: 0,
+    closingViaHistory: false,
+    /** @type {HTMLElement | null} */
+    returnFocus: null,
+    holding: false,
+  };
+
+  let uiTimer = 0;
+  let hintTimer = 0;
+  let autoplayTimer = 0;
+  let skipTimer = 0;
+  let progressTimer = 0;
+  /** @type {WakeLockSentinel | null} */
+  let wakeLock = null;
+
+  const yt = createPlayer($('#yt'), {
+    onState: handleState,
+    onError: handleError,
+  });
+
+  // Player sofort vorbereiten, damit der erste Tipp ein Video direkt mit Ton startet.
+  yt.init();
+
+  /** @param {'loading' | 'paused' | 'ended' | 'error' | 'offline' | null} mode @param {string} [text] */
+  function setCover(mode, text = '') {
+    coverEl.dataset.mode = mode ?? '';
+    playerEl.dataset.cover = mode ?? '';
+    coverEl.hidden = !mode;
+    $('#coverText').textContent = text;
+    $('#coverArt').innerHTML = mode === 'ended' ? ART[session.catId]?.() ?? '' : '';
+  }
+
+  function current() {
+    return session.queue[session.index];
+  }
+
+  function showUI(sticky = false) {
+    playerEl.classList.add('ui-on');
+    clearTimeout(uiTimer);
+    const st = yt.state();
+    if (sticky || session.holding || st === STATE.PAUSED || st === STATE.ENDED) return;
+    uiTimer = setTimeout(() => playerEl.classList.remove('ui-on'), 3500);
+  }
+
+  /** @param {string} text @param {number} [ms] */
+  let hintText = '';
+  function hint(text, ms = 2600) {
+    clearTimeout(hintTimer);
+    if (text !== hintText || !hintEl.firstChild) {
+      hintText = text;
+      hintEl.innerHTML = `${ICONS.hand}<span>${esc(text)}</span>`;
+    }
+    hintEl.classList.add('is-on');
+    if (ms) hintTimer = setTimeout(() => hintEl.classList.remove('is-on'), ms);
+  }
+
+  const holdHint = () => `Für Eltern: Knopf ${holdSeconds()} Sekunden gedrückt halten`;
+
+  function setPlayIcon(playing) {
+    btnPlay.querySelector('.ico').outerHTML = playing ? ICONS.pause : ICONS.play;
+    btnPlay.setAttribute('aria-label', `${playing ? 'Pause' : 'Abspielen'} – ${holdSeconds()} Sekunden gedrückt halten`);
+  }
+
+  function setMuteIcon() {
+    const muted = yt.isMuted();
+    btnMute.querySelector('.ico').outerHTML = muted ? ICONS.muted : ICONS.sound;
+    btnMute.setAttribute('aria-label', `${muted ? 'Ton an' : 'Ton aus'} – ${holdSeconds()} Sekunden gedrückt halten`);
+  }
+
+  function updateProgress() {
+    const d = yt.duration();
+    const t = yt.time();
+    fillEl.style.setProperty('--t', d ? String(Math.min(1, t / d)) : '0');
+    timeEl.textContent = d ? `${fmt(t)} / ${fmt(d)}` : '';
+  }
+
+  /** @param {number} s */
+  function handleState(s) {
+    if (!session.open) {
+      if (s === STATE.PLAYING) yt.stop();
+      return;
+    }
+    playerEl.dataset.state = String(s);
+    if (s === STATE.PLAYING) {
+      session.started = true;
+      session.errors = 0;
+      clearTimeout(autoplayTimer);
+      setCover(null);
+      setPlayIcon(true);
+      showUI();
+    } else if (s === STATE.PAUSED) {
+      setPlayIcon(false);
+      if (session.started) setCover('paused');
+      showUI(true);
+    } else if (s === STATE.ENDED) {
+      setPlayIcon(false);
+      onEnded();
+    } else if (s === STATE.CUED || s === STATE.UNSTARTED) {
+      setPlayIcon(false);
+    }
+    setMuteIcon();
+    soundEl.hidden = !(session.autoMuted && yt.isMuted());
+  }
+
+  function onEnded() {
+    const mode = store.settings.afterEnd;
+    if (mode === 'repeat') {
+      yt.seek(0);
+      yt.play();
+    } else if (mode === 'next' && session.queue.length > 1) {
+      step(1);
+    } else {
+      setCover('ended', 'Fertig!');
+      showUI(true);
+    }
+  }
+
+  /** @param {number} code */
+  function handleError(code) {
+    if (!session.open) return;
+    clearTimeout(autoplayTimer);
+    if (code === -1 || !navigator.onLine) {
+      setCover('offline', 'Keine Verbindung zu YouTube. Bitte Internet prüfen.');
+      showUI(true);
+      return;
+    }
+    session.errors += 1;
+    const canSkip = session.queue.length > 1 && session.errors < session.queue.length;
+    setCover('error', canSkip ? 'Dieses Video geht gerade nicht. Gleich kommt das nächste.' : 'Dieses Video geht gerade nicht.');
+    showUI(true);
+    if (canSkip) skipTimer = setTimeout(() => step(1), 2500);
+  }
+
+  /** Lädt das aktuelle Video der Warteschlange. Muss im Tipp-Ereignis laufen, damit Ton erlaubt ist. */
+  function loadCurrent() {
+    const v = current();
+    if (!v) return;
+    clearTimeout(skipTimer);
+    clearTimeout(autoplayTimer);
+    session.started = false;
+    $('#vTitle').textContent = v.title;
+    $('#coverImg').src = thumb(v.id);
+    setCover('loading');
+    updateProgress();
+    if (!session.userMuted) yt.unmute();
+    yt.load(v.id);
+    // Blockiert der Browser Ton-Autoplay, starten wir stumm und bieten "Tippen für Ton" an.
+    autoplayTimer = setTimeout(() => {
+      const st = yt.state();
+      if (session.open && !session.started && (st === STATE.UNSTARTED || st === STATE.CUED || st === STATE.PAUSED)) {
+        session.autoMuted = true;
+        yt.mute();
+        yt.play();
+        soundEl.hidden = false;
+      }
+    }, 2200);
+  }
+
+  /** @param {number} dir */
+  function step(dir) {
+    const n = session.queue.length;
+    if (!n) return;
+    session.index = (session.index + dir + n) % n;
+    loadCurrent();
+    showUI();
+  }
+
+  /**
+   * @param {string} catId
+   * @param {number} index
+   * @param {HTMLElement} [from]
+   */
+  function openPlayer(catId, index, from) {
+    session.queue = store.videos(catId);
+    if (!session.queue[index]) return;
+    Object.assign(session, { open: true, index, catId, errors: 0, autoMuted: false, returnFocus: from ?? null });
+    playerEl.style.setProperty('--c', catById(catId).color);
+    playerEl.hidden = false;
+    document.body.classList.add('is-playing');
+    loadCurrent();
+    if (store.settings.fullscreen) enterFullscreen();
+    history.pushState({ schauMal: 'player' }, '');
+    keepAwake();
+    progressTimer = setInterval(updateProgress, 500);
+    showUI();
+    hint(holdHint(), 3200);
+    requestAnimationFrame(() => playerEl.focus({ preventScroll: true }));
+  }
+
+  function closePlayer() {
+    if (!session.open) return;
+    session.open = false;
+    [uiTimer, hintTimer, autoplayTimer, skipTimer].forEach(clearTimeout);
+    clearInterval(progressTimer);
+    yt.stop();
+    setCover(null);
+    playerEl.hidden = true;
+    playerEl.classList.remove('ui-on');
+    hintEl.classList.remove('is-on');
+    soundEl.hidden = true;
+    document.body.classList.remove('is-playing');
+    exitFullscreen();
+    wakeLock?.release().catch(() => {});
+    wakeLock = null;
+    if (history.state?.schauMal === 'player') {
+      session.closingViaHistory = true;
+      history.back();
+    }
+    session.returnFocus?.focus({ preventScroll: true });
+  }
+
+  // Zurück-Taste / Wischgeste (Android) schließt den Player nicht.
+  addEventListener('popstate', () => {
+    if (session.closingViaHistory) {
+      session.closingViaHistory = false;
+      return;
+    }
+    if (session.open) {
+      history.pushState({ schauMal: 'player' }, '');
+      showUI();
+      hint(`Zum Schließen ✕ ${holdSeconds()} Sekunden gedrückt halten`);
+    }
+  });
+
+  /* Tippen aufs Video: Bedienleiste zeigen, ggf. Ton einschalten. YouTube selbst bekommt keine Tipps. */
+  $('#shield').addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    if (session.autoMuted && !session.userMuted) {
+      yt.unmute();
+      session.autoMuted = false;
+      soundEl.hidden = true;
+      setTimeout(setMuteIcon, 150);
+    }
+    showUI();
+  });
+
+  // Tastatur im Player: nur die gehaltenen Knöpfe reagieren, alles andere wird verschluckt.
+  addEventListener(
+    'keydown',
+    (e) => {
+      if (!session.open) return;
+      const onHold = /** @type {HTMLElement} */ (e.target).closest?.('.hold');
+      if (e.key === 'Tab') {
+        const items = $$('.hold', playerEl).filter((b) => !b.hidden);
+        const i = items.indexOf(/** @type {HTMLElement} */ (document.activeElement));
+        e.preventDefault();
+        items[(i + (e.shiftKey ? -1 : 1) + items.length) % items.length]?.focus();
+        showUI();
+        return;
+      }
+      if (!onHold || (e.key !== ' ' && e.key !== 'Enter')) {
+        e.preventDefault();
+        showUI();
+      }
+    },
+    true,
+  );
+
+  /* Gehaltene Knöpfe im Player */
+  const actions = {
+    close: closePlayer,
+    play: () => {
+      const st = yt.state();
+      if (st === STATE.PLAYING || st === STATE.BUFFERING) yt.pause();
+      else if (st === STATE.ENDED) {
+        yt.seek(0);
+        yt.play();
+      } else {
+        yt.play();
+      }
+    },
+    prev: () => step(-1),
+    next: () => step(1),
+    mute: () => {
+      if (yt.isMuted()) {
+        yt.unmute();
+        session.userMuted = false;
+      } else {
+        yt.mute();
+        session.userMuted = true;
+      }
+      session.autoMuted = false;
+      soundEl.hidden = true;
+      setTimeout(setMuteIcon, 150);
+    },
+    fullscreen: () => (fsElement() ? exitFullscreen() : enterFullscreen()),
+  };
+
+  $$('.hold', playerEl).forEach((btn) => {
+    holdable(btn, {
+      seconds: holdSeconds,
+      onConfirm: () => {
+        hintEl.classList.remove('is-on');
+        actions[btn.dataset.action]?.();
+      },
+      onProgress: (p, left) => {
+        session.holding = true;
+        showUI(true);
+        hint(p < 1 ? `Weiter halten … ${left}` : '', 0);
+      },
+      onTap: () => hint(holdHint()),
+      onEnd: (confirmed) => {
+        session.holding = false;
+        if (!confirmed) hintEl.classList.remove('is-on');
+        if (session.open) showUI();
+      },
+    });
+  });
+
+  /* ---------- Vollbild & Bildschirm wach halten ---------- */
+  const root = document.documentElement;
+  const fsElement = () => document.fullscreenElement ?? /** @type {any} */ (document).webkitFullscreenElement;
+  const fsSupported = Boolean(root.requestFullscreen || /** @type {any} */ (root).webkitRequestFullscreen);
+  btnFs.hidden = !fsSupported;
+
+  function enterFullscreen() {
+    if (!fsSupported || fsElement()) return;
+    const req = root.requestFullscreen?.bind(root) ?? /** @type {any} */ (root).webkitRequestFullscreen?.bind(root);
+    Promise.resolve(req?.({ navigationUI: 'hide' }))
+      .then(() => /** @type {any} */ (navigator).keyboard?.lock?.(['Escape']))
+      .catch(() => {});
+  }
+
+  function exitFullscreen() {
+    if (!fsElement()) return;
+    /** @type {any} */ (navigator).keyboard?.unlock?.();
+    (document.exitFullscreen ?? /** @type {any} */ (document).webkitExitFullscreen)?.call(document)?.catch?.(() => {});
+  }
+
+  const onFsChange = () => {
+    const on = Boolean(fsElement());
+    btnFs.querySelector('.ico').outerHTML = on ? ICONS.shrink : ICONS.expand;
+    btnFs.setAttribute('aria-label', `${on ? 'Vollbild beenden' : 'Vollbild'} – ${holdSeconds()} Sekunden gedrückt halten`);
+  };
+  document.addEventListener('fullscreenchange', onFsChange);
+  document.addEventListener('webkitfullscreenchange', onFsChange);
+
+  async function keepAwake() {
+    try {
+      wakeLock = (await navigator.wakeLock?.request('screen')) ?? null;
+    } catch {
+      wakeLock = null;
+    }
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (session.open && document.visibilityState === 'visible') keepAwake();
+  });
+
+  /* ---------- Eltern-Bereich ---------- */
+  const dlg = /** @type {HTMLDialogElement} */ ($('#settings'));
+  const parentBtn = $('#parentBtn');
+  let manageCat = currentCat;
+
+  holdable(parentBtn, {
+    seconds: holdSeconds,
+    onConfirm: openSettings,
+    onProgress: (p, left) => {
+      parentBtn.querySelector('.label').textContent = p < 1 ? `Halten … ${left}` : 'Eltern';
+    },
+    onTap: () => toast(`Eltern-Bereich: ${holdSeconds()} Sekunden gedrückt halten`),
+    onEnd: () => {
+      parentBtn.querySelector('.label').textContent = 'Eltern';
+    },
+  });
+
+  function openSettings() {
+    manageCat = currentCat;
+    syncSettingsForm();
+    renderManage();
+    $('#addMsg').textContent = '';
+    dlg.showModal();
+  }
+
+  function syncSettingsForm() {
+    const s = store.settings;
+    $$('input[name="hold"]', dlg).forEach((r) => ((/** @type {HTMLInputElement} */ (r)).checked = Number(r.value) === s.holdSeconds));
+    $$('input[name="afterEnd"]', dlg).forEach((r) => ((/** @type {HTMLInputElement} */ (r)).checked = r.value === s.afterEnd));
+    /** @type {HTMLInputElement} */ ($('#optFs')).checked = s.fullscreen;
+    $('#holdNote').textContent = `Alle Knöpfe im Video und der Eltern-Knopf reagieren erst nach ${s.holdSeconds} Sekunden.`;
+    $$('.hold-s').forEach((el) => (el.textContent = String(s.holdSeconds)));
+  }
+
+  $('#holdChoices').innerHTML = HOLD_CHOICES.map(
+    (n) => `<label><input type="radio" name="hold" value="${n}" id="hold-${n}"><span>${n} Sek.</span></label>`,
+  ).join('');
+
+  dlg.addEventListener('change', (e) => {
+    const t = /** @type {HTMLInputElement} */ (e.target);
+    if (t.name === 'hold') store.setSettings({ holdSeconds: Number(t.value) });
+    if (t.name === 'afterEnd') store.setSettings({ afterEnd: /** @type {any} */ (t.value) });
+    if (t.id === 'optFs') store.setSettings({ fullscreen: t.checked });
+    syncSettingsForm();
+  });
+
+  function renderManage() {
+    $('#manageCats').innerHTML = CATEGORIES.map(
+      (c) => `<button type="button" class="chip" data-cat="${c.id}" aria-pressed="${c.id === manageCat}" style="--c:${c.color};--on:${c.ink}">${esc(c.name)}</button>`,
+    ).join('');
+    const list = store.videos(manageCat);
+    $('#manageList').innerHTML = list.length
+      ? list
+          .map(
+            (v) => `
+        <li>
+          <img src="${thumb(v.id)}" alt="" loading="lazy" referrerpolicy="no-referrer">
+          <span class="m-title">${esc(v.title)}${v.custom ? ' <em>eigenes</em>' : ''}</span>
+          <button type="button" class="icon-btn" data-remove="${esc(v.id)}" aria-label="${esc(v.title)} entfernen">${ICONS.trash}</button>
+        </li>`,
+          )
+          .join('')
+      : '<li class="m-empty">Keine Videos in dieser Kategorie.</li>';
+    $('#addCatName').textContent = catById(manageCat).name;
+  }
+
+  $('#manageCats').addEventListener('click', (e) => {
+    const b = /** @type {HTMLElement} */ (e.target).closest('[data-cat]');
+    if (!b) return;
+    manageCat = b.dataset.cat;
+    renderManage();
+  });
+
+  $('#manageList').addEventListener('click', (e) => {
+    const b = /** @type {HTMLElement} */ (e.target).closest('[data-remove]');
+    if (!b) return;
+    const id = b.dataset.remove;
+    const cat = manageCat;
+    const video = store.videos(cat).find((v) => v.id === id);
+    store.remove(cat, id);
+    renderManage();
+    if (video) {
+      toast('Video entfernt', {
+        label: 'Rückgängig',
+        run: () => {
+          store.add(cat, { id: video.id, title: video.title });
+          renderManage();
+        },
+      });
+    }
+  });
+
+  $('#addForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const form = /** @type {HTMLFormElement} */ (e.currentTarget);
+    const urlIn = /** @type {HTMLInputElement} */ ($('#addUrl'));
+    const nameIn = /** @type {HTMLInputElement} */ ($('#addName'));
+    const msg = $('#addMsg');
+    const id = parseYouTubeId(urlIn.value);
+    if (!id) {
+      msg.textContent = 'Das sieht nicht nach einem YouTube-Link aus.';
+      msg.dataset.tone = 'bad';
+      return;
+    }
+    const btn = /** @type {HTMLButtonElement} */ (form.querySelector('button[type="submit"]'));
+    btn.disabled = true;
+    msg.textContent = 'Video wird geprüft …';
+    msg.dataset.tone = '';
+    let title = nameIn.value.trim();
+    try {
+      const res = await fetch(
+        `https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(`https://www.youtube.com/watch?v=${id}`)}`,
+        { signal: AbortSignal.timeout(6000) },
+      );
+      if (res.status === 401 || res.status === 403) {
+        msg.textContent = 'Dieses Video darf nicht in anderen Apps gezeigt werden. Bitte ein anderes wählen.';
+        msg.dataset.tone = 'bad';
+        return;
+      }
+      if (res.status === 404 || res.status === 400) {
+        msg.textContent = 'Dieses Video gibt es nicht (mehr).';
+        msg.dataset.tone = 'bad';
+        return;
+      }
+      if (res.ok && !title) title = String((await res.json()).title ?? '').slice(0, 120);
+    } catch {
+      /* offline oder blockiert: trotzdem hinzufügen, der Player prüft beim Abspielen */
+    } finally {
+      btn.disabled = false;
+    }
+    const added = store.add(manageCat, { id, title: title || 'Eigenes Video' });
+    msg.textContent = added ? `Hinzugefügt: ${title || 'Eigenes Video'}` : 'Dieses Video ist schon in der Liste.';
+    msg.dataset.tone = added ? 'good' : '';
+    if (added) form.reset();
+    renderManage();
+  });
+
+  const resetBtn = $('#resetBtn');
+  let resetArmed = 0;
+  resetBtn.addEventListener('click', () => {
+    if (!resetArmed) {
+      resetBtn.textContent = 'Wirklich zurücksetzen? Nochmal tippen';
+      resetBtn.classList.add('is-armed');
+      resetArmed = setTimeout(() => {
+        resetArmed = 0;
+        resetBtn.textContent = 'Standardauswahl wiederherstellen';
+        resetBtn.classList.remove('is-armed');
+      }, 4000);
+      return;
+    }
+    clearTimeout(resetArmed);
+    resetArmed = 0;
+    store.resetVideos();
+    resetBtn.textContent = 'Standardauswahl wiederherstellen';
+    resetBtn.classList.remove('is-armed');
+    renderManage();
+    toast('Standardvideos wiederhergestellt');
+  });
+
+  $('#settingsDone').addEventListener('click', () => dlg.close());
+  dlg.addEventListener('close', () => {
+    if (toastEl.parentElement === dlg) {
+      toastEl.hidePopover?.();
+      document.body.append(toastEl);
+    }
+    renderGrid();
+  });
+  // Klick auf den abgedunkelten Hintergrund schließt den Dialog.
+  dlg.addEventListener('click', (e) => {
+    if (e.target === dlg) dlg.close();
+  });
+
+  /* ---------- Offline-Hinweis ---------- */
+  const offlineEl = $('#offline');
+  const syncOnline = () => (offlineEl.hidden = navigator.onLine);
+  addEventListener('online', syncOnline);
+  addEventListener('offline', syncOnline);
+  syncOnline();
+
+  /* ---------- Start ---------- */
+  renderCats();
+  renderGrid();
+  syncSettingsForm();
+  store.subscribe(() => {
+    $$('.hold-s').forEach((el) => (el.textContent = String(holdSeconds())));
+  });
+
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+    addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+  }
+}

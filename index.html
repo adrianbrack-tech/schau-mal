@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Schau mal!</title>
+  <meta name="description" content="Videos für Kleinkinder: Hubschrauber, Tiere, Glocken, Traktoren und Bagger. Im Video reagieren die Knöpfe erst, wenn man sie einige Sekunden gedrückt hält.">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#8fd6ff" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#13203d" media="(prefers-color-scheme: dark)">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Schau mal!">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="preload" href="fonts/fredoka-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preconnect" href="https://www.youtube-nocookie.com">
+  <link rel="preconnect" href="https://i.ytimg.com">
+  <link rel="stylesheet" href="css/app.css">
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+  <header class="sky">
+    <svg class="scenery" viewBox="0 0 1200 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
+      <g class="sun"><circle cx="1060" cy="70" r="46"/></g>
+      <g class="stars">
+        <circle cx="140" cy="50" r="2.4"/><circle cx="320" cy="90" r="1.8"/><circle cx="520" cy="40" r="2.2"/>
+        <circle cx="700" cy="110" r="1.6"/><circle cx="880" cy="36" r="2"/><circle cx="960" cy="140" r="1.6"/>
+      </g>
+      <g class="clouds">
+        <path d="M120 120c0-18 15-30 33-30 8-16 24-26 43-26 26 0 47 19 50 44 16 1 28 12 28 26H120z"/>
+        <path d="M640 80c0-14 12-24 26-24 6-13 19-21 34-21 21 0 38 15 40 35 13 1 22 10 22 21H640z"/>
+      </g>
+    </svg>
+    <div class="bar">
+      <h1 class="logo">Schau mal!</h1>
+      <button class="parent hold" id="parentBtn" type="button" data-icon="lock"
+        aria-label="Eltern-Bereich – gedrückt halten" aria-describedby="parentHint">
+        <span class="label">Eltern</span>
+      </button>
+      <span id="parentHint" hidden><span class="hold-s">5</span> Sekunden gedrückt halten</span>
+    </div>
+    <nav class="cats" id="cats" role="tablist" aria-label="Kategorien"></nav>
+    <svg class="hills" viewBox="0 0 1200 120" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+      <path class="far" d="M0 70C140 20 260 30 380 58s250 40 380 6 300-44 440 0v56H0z"/>
+      <path class="near" d="M0 96c180-34 360-36 560-8s420 26 640-14v46H0z"/>
+    </svg>
+  </header>
+
+  <main id="main">
+    <p class="offline" id="offline" hidden>
+      <span data-icon="wifi"></span>
+      Kein Internet. Die Videos laufen erst wieder mit Verbindung.
+    </p>
+    <section id="panel" class="panel" role="tabpanel">
+      <div class="panel-head">
+        <span class="panel-art" id="catArt" aria-hidden="true"></span>
+        <h2 id="catTitle">Hubschrauber</h2>
+        <span class="count" id="catCount"></span>
+      </div>
+      <ul class="grid" id="grid"></ul>
+    </section>
+  </main>
+
+  <div class="player" id="player" role="dialog" aria-modal="true" aria-label="Video" tabindex="-1" hidden>
+    <div class="stage"><div id="yt"></div></div>
+    <div class="cover" id="cover" hidden>
+      <img id="coverImg" alt="" referrerpolicy="no-referrer">
+      <div class="cover-body">
+        <span class="cover-art" id="coverArt" aria-hidden="true"></span>
+        <span class="spinner" aria-hidden="true"></span>
+        <p id="coverText"></p>
+      </div>
+    </div>
+    <div class="shield" id="shield"></div>
+    <div class="sound-hint" id="tapSound" hidden><span data-icon="sound"></span>Tippen für Ton</div>
+
+    <div class="ui">
+      <div class="ui-top">
+        <button class="hold round" id="btnClose" type="button" data-action="close" data-icon="close"
+          aria-label="Video schließen – gedrückt halten"></button>
+        <p class="v-title" id="vTitle"></p>
+        <button class="hold round" id="btnFs" type="button" data-action="fullscreen" data-icon="expand"
+          aria-label="Vollbild – gedrückt halten"></button>
+      </div>
+      <div class="ui-mid">
+        <button class="hold round" type="button" data-action="prev" data-icon="prev" aria-label="Vorheriges Video – gedrückt halten"></button>
+        <button class="hold round big" id="btnPlay" type="button" data-action="play" data-icon="pause" aria-label="Pause – gedrückt halten"></button>
+        <button class="hold round" type="button" data-action="next" data-icon="next" aria-label="Nächstes Video – gedrückt halten"></button>
+      </div>
+      <div class="ui-bottom">
+        <div class="track" aria-hidden="true"><div class="fill" id="fill"></div></div>
+        <div class="ui-row">
+          <span class="time" id="time"></span>
+          <button class="hold round small" id="btnMute" type="button" data-action="mute" data-icon="sound" aria-label="Ton aus – gedrückt halten"></button>
+        </div>
+      </div>
+    </div>
+    <div class="hint" id="hint" role="status" aria-live="polite"></div>
+  </div>
+
+  <dialog class="settings" id="settings" aria-labelledby="settingsTitle">
+    <div class="sheet">
+      <div class="sheet-head">
+        <h2 id="settingsTitle">Eltern-Bereich</h2>
+        <button type="button" class="btn primary" id="settingsDone">Fertig</button>
+      </div>
+
+      <section>
+        <h3>Sperre im Video</h3>
+        <p class="note" id="holdNote"></p>
+        <fieldset class="field">
+          <legend>Knöpfe gedrückt halten</legend>
+          <div class="seg" id="holdChoices"></div>
+        </fieldset>
+        <fieldset class="field">
+          <legend>Wenn ein Video zu Ende ist</legend>
+          <div class="seg">
+            <label><input type="radio" name="afterEnd" value="next" id="end-next"><span>Nächstes</span></label>
+            <label><input type="radio" name="afterEnd" value="repeat" id="end-repeat"><span>Wiederholen</span></label>
+            <label><input type="radio" name="afterEnd" value="stop" id="end-stop"><span>Anhalten</span></label>
+          </div>
+        </fieldset>
+        <label class="switch">
+          <input type="checkbox" id="optFs" role="switch">
+          <span class="switch-ui" aria-hidden="true"></span>
+          <span>Video im Vollbild starten</span>
+        </label>
+      </section>
+
+      <section>
+        <h3>Videos</h3>
+        <div class="chips" id="manageCats" role="group" aria-label="Kategorie wählen"></div>
+        <form class="add" id="addForm" autocomplete="off">
+          <label for="addUrl">YouTube-Link für <b id="addCatName"></b></label>
+          <input id="addUrl" name="url" type="text" inputmode="url" autocapitalize="off" spellcheck="false" placeholder="https://youtu.be/…" required>
+          <label for="addName">Name (optional)</label>
+          <input id="addName" name="name" type="text" maxlength="120" placeholder="Wird sonst von YouTube übernommen">
+          <button type="submit" class="btn primary" data-icon="plus">Hinzufügen</button>
+          <p class="msg" id="addMsg" role="status" aria-live="polite"></p>
+        </form>
+        <ul class="manage" id="manageList"></ul>
+        <button type="button" class="btn ghost" id="resetBtn">Standardauswahl wiederherstellen</button>
+      </section>
+
+      <section class="tips">
+        <h3>Das ganze Gerät sperren</h3>
+        <p>Im Video kommt dein Kind an keinen YouTube-Knopf. Die Home-Taste und Wischgesten des Geräts kann eine Web-App aber nicht sperren. Das geht nur über das System:</p>
+        <ul>
+          <li><b>iPhone und iPad:</b> Einstellungen › Bedienungshilfen › Geführter Zugriff einschalten. In der App dreimal die Seitentaste (oder Home-Taste) drücken.</li>
+          <li><b>Android:</b> Einstellungen › Sicherheit › App anpinnen (je nach Hersteller „Bildschirm fixieren“). Dann in der App-Übersicht auf das Symbol der App tippen und Anpinnen wählen.</li>
+        </ul>
+        <p>Am besten die App über „Zum Home-Bildschirm“ hinzufügen. Dann startet sie ohne Adressleiste.</p>
+        <p class="fine">Die Videos kommen von YouTube und werden über youtube-nocookie.com eingebettet. Die App speichert deine Auswahl nur auf diesem Gerät.</p>
+      </section>
+    </div>
+  </dialog>
+
+  <div class="toast" id="toast" popover="manual" role="status" aria-live="polite"></div>
+</body>
+</html>

@@ -1,0 +1,75 @@
+# Schau mal!
+
+Eine kleine Web-App (PWA) für Kleinkinder: Videos von Hubschraubern, Tieren, Glocken, Traktoren und Baggern.
+
+**Die Sperre:** Läuft ein Video, kommt das Kind an keinen YouTube-Knopf. Pause, Schließen, Vor/Zurück, Ton und Vollbild reagieren erst, wenn man den Knopf **5 Sekunden gedrückt hält**. Ein Ring um den Knopf zeigt den Fortschritt. Ein kurzes Tippen zeigt nur einen Hinweis.
+
+## Was die App kann
+
+- 5 Kategorien mit je 7 ausgewählten Videos, überwiegend echte Aufnahmen. Alle im Dezember 2026 geprüft: vorhanden und fürs Einbetten freigegeben.
+- Gesperrter Player:
+  - Eine unsichtbare Schicht liegt über dem YouTube-Video. Tipps erreichen YouTube nie, also gibt es keine Links zu YouTube, keine Vorschläge, kein Teilen.
+  - YouTube-Tastenkürzel sind aus. Andere Tasten werden verschluckt.
+  - Die Zurück-Taste und Wischgeste unter Android schließen das Video nicht.
+  - Der Bildschirm bleibt an, solange ein Video läuft (Wake Lock).
+  - Am Ende eines Videos zeigt die App ihren eigenen Abschluss statt der YouTube-Vorschläge.
+- **Eltern-Bereich** (Knopf „Eltern“ oben rechts, ebenfalls 5 Sekunden halten):
+  - Haltedauer: 3, 5 oder 10 Sekunden
+  - Wenn ein Video zu Ende ist: nächstes Video, wiederholen oder anhalten
+  - Vollbild beim Start an oder aus
+  - Eigene YouTube-Links hinzufügen, Videos entfernen (mit Rückgängig), Standardauswahl wiederherstellen
+- Installierbar auf dem Home-Bildschirm. Startet dann ohne Adressleiste und lädt auch bei schwachem Netz sofort.
+- Hell und dunkel, für Handy, Tablet und Computer, mit Tastatur und Screenreader bedienbar.
+
+## Online stellen (nötig, damit YouTube abspielt)
+
+YouTube spielt eingebettete Videos nur auf einer echten Webadresse ab (https), nicht als lokal geöffnete Datei. Der Ordner muss also einmal auf einen kostenlosen Webspace:
+
+**Variante A: Netlify Drop (am einfachsten, ca. 2 Minuten)**
+1. https://app.netlify.com/drop öffnen und kostenlos anmelden.
+2. Den Ordner `schau-mal` (entpackt) ins Browserfenster ziehen.
+3. Die angezeigte Adresse (z. B. `https://xyz.netlify.app`) auf dem Tablet öffnen.
+
+**Variante B: GitHub Pages**
+1. Neues Repository anlegen und den Inhalt des Ordners hochladen.
+2. Settings › Pages › Branch `main` / Ordner `/ (root)` wählen.
+3. Nach etwa einer Minute ist die App unter `https://<name>.github.io/<repo>/` erreichbar.
+
+Jeder andere statische Webspace mit https geht auch. Es gibt keinen Server-Code und keinen Build-Schritt.
+
+**Zum Ausprobieren auf dem eigenen Computer:** im Ordner `python3 -m http.server 8080` starten und `http://localhost:8080` öffnen.
+
+## Auf dem Gerät einrichten
+
+1. Adresse im Browser öffnen (iPhone/iPad: Safari, Android: Chrome).
+2. **Zum Home-Bildschirm hinzufügen**: Safari › Teilen › „Zum Home-Bildschirm“, bzw. Chrome › Menü › „App installieren“.
+3. **Gerät sperren:** Eine Web-App kann die Home-Taste und die Wischgesten des Systems nicht blockieren. Dafür gibt es eingebaute Funktionen:
+   - **iPhone/iPad – Geführter Zugriff:** Einstellungen › Bedienungshilfen › Geführter Zugriff einschalten. App öffnen, dreimal die Seitentaste (oder Home-Taste) drücken, Start.
+   - **Android – App anpinnen:** Einstellungen › Sicherheit › „App anpinnen“ (je nach Hersteller auch „Bildschirm fixieren“). In der App-Übersicht auf das App-Symbol tippen › Anpinnen.
+
+Mit App-Sperre plus Geführtem Zugriff oder App-Anpinnen kann das Kind weder das Video beenden noch die App verlassen.
+
+## Hinweise
+
+- **Ton:** Chrome und Android starten das Video direkt mit Ton. Blockiert ein Browser das, startet das Video stumm und zeigt „Tippen für Ton“. Ein Tipp irgendwo aufs Video schaltet den Ton ein.
+- **Vollbild:** Auf dem iPhone erlaubt Safari Webseiten kein echtes Vollbild. Als Home-Bildschirm-App läuft sie dort aber ohne Adressleiste. Wo der Browser kein Vollbild kann, blendet die App den Knopf aus.
+- **Datenschutz:** Videos werden über `youtube-nocookie.com` eingebettet. Die Schrift liegt lokal in der App, Google Fonts wird nicht geladen. Auswahl und Einstellungen bleiben nur auf dem jeweiligen Gerät (localStorage).
+- **Videos verschwinden:** Wird ein Video auf YouTube gelöscht oder fürs Einbetten gesperrt, überspringt der Player es automatisch. Im Eltern-Bereich lässt es sich entfernen.
+
+## Aufbau
+
+```
+index.html            Seite mit Startansicht, Player und Eltern-Dialog
+css/app.css           Gestaltung (Custom Properties, light-dark(), Container mit Safe Areas)
+js/app.js             Ablauf: Kategorien, Videoliste, Player-Steuerung, Eltern-Bereich
+js/hold.js            Gedrückt-halten-Logik (Pointer Events + Tastatur, Fortschritt pro Frame)
+js/youtube.js         Hülle um die YouTube IFrame API (Player wird einmal angelegt)
+js/store.js           Speicherung in localStorage, YouTube-Link-Parser
+js/data.js            Kategorien, Farben, Standardvideos, Standard-Einstellungen
+js/art.js             SVG-Illustrationen und Symbole
+sw.js                 Service Worker (App-Dateien offline, Vorschaubilder im Cache)
+manifest.webmanifest  PWA-Manifest
+fonts/, icons/        Schrift (Fredoka) und App-Symbole
+```
+
+Reines HTML, CSS und JavaScript (ES-Module), ohne Framework und ohne Build-Werkzeuge. Wer die Standardvideos ändern will, bearbeitet `js/data.js`. Nach Änderungen an Dateien in `sw.js` die Konstante `VERSION` erhöhen, damit installierte Apps die neue Fassung laden.
