@@ -54,6 +54,7 @@ Mit App-Sperre plus Geführtem Zugriff oder App-Anpinnen kann das Kind weder das
 - **Ton:** Chrome und Android starten das Video direkt mit Ton. Blockiert ein Browser das, startet das Video stumm und zeigt „Tippen für Ton“. Ein Tipp irgendwo aufs Video schaltet den Ton ein.
 - **Vollbild:** Auf dem iPhone erlaubt Safari Webseiten kein echtes Vollbild. Als Home-Bildschirm-App läuft sie dort aber ohne Adressleiste. Wo der Browser kein Vollbild kann, blendet die App den Knopf aus.
 - **Datenschutz:** Videos werden über `youtube-nocookie.com` eingebettet. Die Schrift liegt lokal in der App, Google Fonts wird nicht geladen. Auswahl und Einstellungen bleiben nur auf dem jeweiligen Gerät (localStorage).
+- **Werbung:** Bei manchen Videos spielt YouTube vorher Werbung ein. Das entscheidet der Kanal, nicht die App. Die App zeigt die Werbung so, wie YouTube sie liefert. Anklicken oder Überspringen kann das Kind sie nicht, weil auch hier kein Tipp bei YouTube ankommt.
 - **Videos verschwinden:** Wird ein Video auf YouTube gelöscht oder fürs Einbetten gesperrt, überspringt der Player es automatisch. Im Eltern-Bereich lässt es sich entfernen.
 
 ## Aufbau

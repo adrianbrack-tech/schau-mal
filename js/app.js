@@ -236,7 +236,15 @@ import { ART, ICONS } from './art.js';
   }
 
   function updateProgress() {
-    const d = yt.duration();
+    // Läuft vor dem Video Werbung, meldet YouTube "nicht gestartet", die Zeit läuft aber.
+    // Dann geben wir das Bild frei – Werbung wird nicht verdeckt.
+    if (!session.started && yt.state() === STATE.UNSTARTED && yt.time() > 0.3) {
+      if (coverEl.dataset.mode === 'loading') setCover(null);
+      fillEl.style.setProperty('--t', '0');
+      timeEl.textContent = 'Werbung';
+      return;
+    }
+    const d = session.started ? yt.duration() : 0;
     const t = yt.time();
     fillEl.style.setProperty('--t', d ? String(Math.min(1, t / d)) : '0');
     timeEl.textContent = d ? `${fmt(t)} / ${fmt(d)}` : '';
@@ -310,9 +318,11 @@ import { ART, ICONS } from './art.js';
     if (!session.userMuted) yt.unmute();
     yt.load(v.id);
     // Blockiert der Browser Ton-Autoplay, starten wir stumm und bieten "Tippen für Ton" an.
+    // Läuft dagegen Werbung (Zeit bewegt sich), ist nichts blockiert.
     autoplayTimer = setTimeout(() => {
       const st = yt.state();
-      if (session.open && !session.started && (st === STATE.UNSTARTED || st === STATE.CUED || st === STATE.PAUSED)) {
+      const adRunning = st === STATE.UNSTARTED && yt.time() > 0.3;
+      if (session.open && !session.started && !adRunning && (st === STATE.UNSTARTED || st === STATE.CUED || st === STATE.PAUSED)) {
         session.autoMuted = true;
         yt.mute();
         yt.play();
