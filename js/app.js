@@ -192,12 +192,20 @@ import { ART, ICONS } from './art.js';
     return session.queue[session.index];
   }
 
+  const uiVisible = () => playerEl.classList.contains('ui-on');
+
+  /** Zeigt die Knöpfe. Ohne sticky blenden sie sich nach 3,5 s wieder aus. */
   function showUI(sticky = false) {
     playerEl.classList.add('ui-on');
     clearTimeout(uiTimer);
-    const st = yt.state();
-    if (sticky || session.holding || st === STATE.PAUSED || st === STATE.ENDED) return;
-    uiTimer = setTimeout(() => playerEl.classList.remove('ui-on'), 3500);
+    if (sticky || session.holding || yt.state() === STATE.PAUSED) return;
+    uiTimer = setTimeout(hideUI, 3500);
+  }
+
+  function hideUI() {
+    if (session.holding) return;
+    clearTimeout(uiTimer);
+    playerEl.classList.remove('ui-on');
   }
 
   /** @param {string} text @param {number} [ms] */
@@ -213,6 +221,8 @@ import { ART, ICONS } from './art.js';
   }
 
   const holdHint = () => `Für Eltern: Knopf ${holdSeconds()} Sekunden gedrückt halten`;
+  const tapHint = (what = 'Knopf') => `Für Eltern: doppelt tippen, dann ${what} ${holdSeconds()} Sek. halten`;
+  let introShown = false;
 
   function setPlayIcon(playing) {
     btnPlay.querySelector('.ico').outerHTML = playing ? ICONS.pause : ICONS.play;
@@ -245,11 +255,11 @@ import { ART, ICONS } from './art.js';
       clearTimeout(autoplayTimer);
       setCover(null);
       setPlayIcon(true);
-      showUI();
+      if (uiVisible()) showUI();
     } else if (s === STATE.PAUSED) {
       setPlayIcon(false);
       if (session.started) setCover('paused');
-      showUI(true);
+      if (uiVisible()) showUI(true);
     } else if (s === STATE.ENDED) {
       setPlayIcon(false);
       onEnded();
@@ -269,7 +279,6 @@ import { ART, ICONS } from './art.js';
       step(1);
     } else {
       setCover('ended', 'Fertig!');
-      showUI(true);
     }
   }
 
@@ -279,13 +288,11 @@ import { ART, ICONS } from './art.js';
     clearTimeout(autoplayTimer);
     if (code === -1 || !navigator.onLine) {
       setCover('offline', 'Keine Verbindung zu YouTube. Bitte Internet prüfen.');
-      showUI(true);
       return;
     }
     session.errors += 1;
     const canSkip = session.queue.length > 1 && session.errors < session.queue.length;
     setCover('error', canSkip ? 'Dieses Video geht gerade nicht. Gleich kommt das nächste.' : 'Dieses Video geht gerade nicht.');
-    showUI(true);
     if (canSkip) skipTimer = setTimeout(() => step(1), 2500);
   }
 
@@ -320,7 +327,6 @@ import { ART, ICONS } from './art.js';
     if (!n) return;
     session.index = (session.index + dir + n) % n;
     loadCurrent();
-    showUI();
   }
 
   /**
@@ -340,8 +346,12 @@ import { ART, ICONS } from './art.js';
     history.pushState({ schauMal: 'player' }, '');
     keepAwake();
     progressTimer = setInterval(updateProgress, 500);
-    showUI();
-    hint(holdHint(), 3200);
+    hideUI();
+    // Einmal pro App-Start ein kurzer Hinweis für Eltern; danach bleibt das Bild frei.
+    if (!introShown) {
+      introShown = true;
+      hint(tapHint(), 3000);
+    }
     requestAnimationFrame(() => playerEl.focus({ preventScroll: true }));
   }
 
@@ -375,21 +385,34 @@ import { ART, ICONS } from './art.js';
     }
     if (session.open) {
       history.pushState({ schauMal: 'player' }, '');
-      showUI();
-      hint(`Zum Schließen ✕ ${holdSeconds()} Sekunden gedrückt halten`);
+      hint(tapHint('✕'));
     }
   });
 
-  /* Tippen aufs Video: Bedienleiste zeigen, ggf. Ton einschalten. YouTube selbst bekommt keine Tipps. */
+  /*
+   * Tippen aufs Video. YouTube selbst bekommt nie einen Tipp.
+   * - Einfaches Tippen: schaltet nur den Ton ein, falls der Browser stumm starten musste.
+   * - Doppelt tippen: Knöpfe einblenden. Sind sie schon da, blendet ein Tipp sie aus.
+   */
+  const DOUBLE_TAP_MS = 350;
+  const DOUBLE_TAP_PX = 60;
+  let lastTap = { t: 0, x: 0, y: 0 };
+
   $('#shield').addEventListener('pointerdown', (e) => {
     e.preventDefault();
+    if (!e.isPrimary) return; // zweiter Finger gleichzeitig zählt nicht als Doppeltipp
     if (session.autoMuted && !session.userMuted) {
       yt.unmute();
       session.autoMuted = false;
       soundEl.hidden = true;
       setTimeout(setMuteIcon, 150);
     }
-    showUI();
+    const now = e.timeStamp;
+    const isDouble =
+      now - lastTap.t < DOUBLE_TAP_MS && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < DOUBLE_TAP_PX;
+    lastTap = isDouble ? { t: 0, x: 0, y: 0 } : { t: now, x: e.clientX, y: e.clientY };
+    if (uiVisible()) hideUI();
+    else if (isDouble) showUI();
   });
 
   // Tastatur im Player: nur die gehaltenen Knöpfe reagieren, alles andere wird verschluckt.
@@ -406,10 +429,7 @@ import { ART, ICONS } from './art.js';
         showUI();
         return;
       }
-      if (!onHold || (e.key !== ' ' && e.key !== 'Enter')) {
-        e.preventDefault();
-        showUI();
-      }
+      if (!onHold || (e.key !== ' ' && e.key !== 'Enter')) e.preventDefault();
     },
     true,
   );
@@ -534,7 +554,7 @@ import { ART, ICONS } from './art.js';
     $$('input[name="hold"]', dlg).forEach((r) => ((/** @type {HTMLInputElement} */ (r)).checked = Number(r.value) === s.holdSeconds));
     $$('input[name="afterEnd"]', dlg).forEach((r) => ((/** @type {HTMLInputElement} */ (r)).checked = r.value === s.afterEnd));
     /** @type {HTMLInputElement} */ ($('#optFs')).checked = s.fullscreen;
-    $('#holdNote').textContent = `Alle Knöpfe im Video und der Eltern-Knopf reagieren erst nach ${s.holdSeconds} Sekunden.`;
+    $('#holdNote').textContent = `Im Video erscheinen die Knöpfe erst nach doppeltem Tippen. Sie und der Eltern-Knopf reagieren erst nach ${s.holdSeconds} Sekunden Halten.`;
     $$('.hold-s').forEach((el) => (el.textContent = String(s.holdSeconds)));
   }
 

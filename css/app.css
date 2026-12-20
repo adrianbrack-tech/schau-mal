@@ -367,7 +367,7 @@ main {
   --ring: #ffd84d;
 }
 .player.ui-on .ui { opacity: 1; }
-.ui .hold { pointer-events: auto; }
+.player.ui-on .ui .hold { pointer-events: auto; }
 .ui-top, .ui-bottom {
   padding-left: max(16px, env(safe-area-inset-left, 0px));
   padding-right: max(16px, env(safe-area-inset-right, 0px));

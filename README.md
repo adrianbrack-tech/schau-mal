@@ -2,7 +2,7 @@
 
 Eine kleine Web-App (PWA) für Kleinkinder: Videos von Hubschraubern, Tieren, Glocken, Traktoren und Baggern.
 
-**Die Sperre:** Läuft ein Video, kommt das Kind an keinen YouTube-Knopf. Pause, Schließen, Vor/Zurück, Ton und Vollbild reagieren erst, wenn man den Knopf **5 Sekunden gedrückt hält**. Ein Ring um den Knopf zeigt den Fortschritt. Ein kurzes Tippen zeigt nur einen Hinweis.
+**Die Sperre:** Läuft ein Video, kommt das Kind an keinen YouTube-Knopf. Die Knöpfe (Pause, Schließen, Vor/Zurück, Ton, Vollbild) erscheinen erst, wenn man **doppelt auf den Bildschirm tippt**. Ein einfacher Tipp blendet sie wieder aus. Und auch dann reagiert ein Knopf erst, wenn man ihn **5 Sekunden gedrückt hält**. Ein Ring um den Knopf zeigt den Fortschritt.
 
 ## Was die App kann
 

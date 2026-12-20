@@ -1,6 +1,6 @@
 /* Service Worker: App läuft auch bei schlechter Verbindung sofort an.
    YouTube selbst wird nie zwischengespeichert, nur Vorschaubilder. */
-const VERSION = 'schau-mal-v1';
+const VERSION = 'schau-mal-v2';
 const SHELL = [
   './',
   'index.html',
@@ -20,7 +20,7 @@ const THUMBS = `${VERSION}-thumbs`;
 const MAX_THUMBS = 120;
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {
