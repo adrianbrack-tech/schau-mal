@@ -122,7 +122,7 @@ input, textarea { user-select: text; -webkit-touch-callout: default; }
 .cat {
   --shade: color-mix(in oklab, var(--c), #000 28%);
   flex: none;
-  width: clamp(112px, 17vw, 188px);
+  width: clamp(108px, 13.4vw, 176px);
   aspect-ratio: 1 / 1.08;
   display: grid;
   grid-template-rows: 1fr auto;
@@ -149,6 +149,7 @@ input, textarea { user-select: text; -webkit-touch-callout: default; }
 
 /* Bewegung der Illustrationen in der gewählten Kategorie */
 .art .rotor, .art .tail-rotor, .art .bell, .art .arm, .art .ear-l, .art .ear-r { transform-box: fill-box; }
+.art .wave { transform-box: view-box; transform-origin: 90px 82px; }
 .art .rotor { transform-origin: 50% 50%; }
 .art .tail-rotor { transform-origin: 50% 50%; }
 .art .bell { transform-origin: 50% 0; }
@@ -165,12 +166,14 @@ input, textarea { user-select: text; -webkit-touch-callout: default; }
   [aria-selected='true'] .arm, .cover .arm { animation: dig 2.4s ease-in-out infinite; }
   [aria-selected='true'] .ear-l, .cover .ear-l { animation: ear-l 2.2s ease-in-out infinite; }
   [aria-selected='true'] .ear-r, .cover .ear-r { animation: ear-r 2.2s ease-in-out infinite; }
+  [aria-selected='true'] .wave, .cover .wave { animation: wave 1.8s ease-in-out infinite; }
 }
 @keyframes rotor { 0%, 100% { transform: scaleX(1); } 50% { transform: scaleX(0.18); } }
 @keyframes turn { to { transform: rotate(1turn); } }
 @keyframes swing { 0%, 100% { transform: rotate(-16deg); } 50% { transform: rotate(16deg); } }
 @keyframes dig { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(-9deg); } }
 @keyframes ear-l { 0%, 70%, 100% { transform: rotate(0); } 80% { transform: rotate(14deg); } 90% { transform: rotate(-6deg); } }
+@keyframes wave { 0%, 50%, 100% { transform: rotate(0); } 15%, 35% { transform: rotate(14deg); } 25% { transform: rotate(-6deg); } }
 @keyframes ear-r { 0%, 70%, 100% { transform: rotate(0); } 80% { transform: rotate(-14deg); } 90% { transform: rotate(6deg); } }
 
 /* ---------- Videoliste ---------- */

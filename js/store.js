@@ -28,6 +28,7 @@ function load() {
     if (!raw || typeof raw !== 'object') return blank();
     const base = blank();
     const s = { ...base.settings, ...raw.settings };
+    if (!['triple', 'hold'].includes(s.unlock)) s.unlock = DEFAULT_SETTINGS.unlock;
     if (!HOLD_CHOICES.includes(s.holdSeconds)) s.holdSeconds = DEFAULT_SETTINGS.holdSeconds;
     if (!['next', 'repeat', 'stop'].includes(s.afterEnd)) s.afterEnd = DEFAULT_SETTINGS.afterEnd;
     s.fullscreen = Boolean(s.fullscreen);

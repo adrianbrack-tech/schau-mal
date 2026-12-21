@@ -1,20 +1,21 @@
 # Schau mal!
 
-Eine kleine Web-App (PWA) für Kleinkinder: Videos von Hubschraubern, Tieren, Glocken, Traktoren und Baggern.
+Eine kleine Web-App (PWA) für Kleinkinder: Videos von Hubschraubern, Tieren, Glocken, Traktoren und Baggern, dazu alle Folgen von „Moritz und die Maschinen“.
 
-**Die Sperre:** Läuft ein Video, kommt das Kind an keinen YouTube-Knopf. Die Knöpfe (Pause, Schließen, Vor/Zurück, Ton, Vollbild) erscheinen erst, wenn man **doppelt auf den Bildschirm tippt**. Ein einfacher Tipp blendet sie wieder aus. Und auch dann reagiert ein Knopf erst, wenn man ihn **5 Sekunden gedrückt hält**. Ein Ring um den Knopf zeigt den Fortschritt.
+**Die Sperre:** Läuft ein Video, kommt das Kind an keinen YouTube-Knopf. Die Knöpfe (Pause, Schließen, Vor/Zurück, Ton, Vollbild) erscheinen erst, wenn man **doppelt auf den Bildschirm tippt**. Ein einfacher Tipp blendet sie wieder aus. Und auch dann reagiert ein Knopf erst, wenn man ihn **dreimal schnell antippt**. Ein Ring um den Knopf zeigt, wie viele Tipps noch fehlen. Im Eltern-Bereich lässt sich stattdessen Gedrückthalten (3, 5 oder 10 Sekunden) einstellen.
 
 ## Was die App kann
 
-- 5 Kategorien mit je 7 ausgewählten Videos, überwiegend echte Aufnahmen. Alle im Dezember 2026 geprüft: vorhanden und fürs Einbetten freigegeben.
+- 6 Kategorien mit ausgewählten Videos, überwiegend echte Aufnahmen und Sendungen von Die Maus, Der Elefant und Checker. Alle im Dezember 2026 geprüft: vorhanden, fürs Einbetten freigegeben und im Test ohne Werbung.
+- Kategorie „Moritz“: 22 Folgen „Moritz und die Maschinen“ (Der Elefant, WDR), in denen ein Junge Bagger, Traktoren, Müllwagen, Feuerwehr, Lok und mehr erklärt.
 - Gesperrter Player:
   - Eine unsichtbare Schicht liegt über dem YouTube-Video. Tipps erreichen YouTube nie, also gibt es keine Links zu YouTube, keine Vorschläge, kein Teilen.
   - YouTube-Tastenkürzel sind aus. Andere Tasten werden verschluckt.
   - Die Zurück-Taste und Wischgeste unter Android schließen das Video nicht.
   - Der Bildschirm bleibt an, solange ein Video läuft (Wake Lock).
   - Am Ende eines Videos zeigt die App ihren eigenen Abschluss statt der YouTube-Vorschläge.
-- **Eltern-Bereich** (Knopf „Eltern“ oben rechts, ebenfalls 5 Sekunden halten):
-  - Haltedauer: 3, 5 oder 10 Sekunden
+- **Eltern-Bereich** (Knopf „Eltern“ oben rechts, ebenfalls dreimal schnell tippen):
+  - Knöpfe auslösen durch: dreimal tippen (Standard) oder 3, 5 bzw. 10 Sekunden halten
   - Wenn ein Video zu Ende ist: nächstes Video, wiederholen oder anhalten
   - Vollbild beim Start an oder aus
   - Eigene YouTube-Links hinzufügen, Videos entfernen (mit Rückgängig), Standardauswahl wiederherstellen
@@ -54,7 +55,7 @@ Mit App-Sperre plus Geführtem Zugriff oder App-Anpinnen kann das Kind weder das
 - **Ton:** Chrome und Android starten das Video direkt mit Ton. Blockiert ein Browser das, startet das Video stumm und zeigt „Tippen für Ton“. Ein Tipp irgendwo aufs Video schaltet den Ton ein.
 - **Vollbild:** Auf dem iPhone erlaubt Safari Webseiten kein echtes Vollbild. Als Home-Bildschirm-App läuft sie dort aber ohne Adressleiste. Wo der Browser kein Vollbild kann, blendet die App den Knopf aus.
 - **Datenschutz:** Videos werden über `youtube-nocookie.com` eingebettet. Die Schrift liegt lokal in der App, Google Fonts wird nicht geladen. Auswahl und Einstellungen bleiben nur auf dem jeweiligen Gerät (localStorage).
-- **Werbung:** Bei manchen Videos spielt YouTube vorher Werbung ein. Das entscheidet der Kanal, nicht die App. Die App zeigt die Werbung so, wie YouTube sie liefert. Anklicken oder Überspringen kann das Kind sie nicht, weil auch hier kein Tipp bei YouTube ankommt.
+- **Werbung:** Ob YouTube vor einem Video Werbung einspielt, entscheidet der Kanal, nicht die App. Die Standardvideos sind so gewählt, dass im Test keine Werbung lief, überwiegend von öffentlich-rechtlichen Kanälen. Werbung wird von YouTube aber zufällig ausgespielt, eine Garantie gibt es also nicht. Läuft doch einmal Werbung, zeigt die App sie so, wie YouTube sie liefert. Anklicken oder Überspringen kann das Kind sie nicht, weil auch hier kein Tipp bei YouTube ankommt.
 - **Videos verschwinden:** Wird ein Video auf YouTube gelöscht oder fürs Einbetten gesperrt, überspringt der Player es automatisch. Im Eltern-Bereich lässt es sich entfernen.
 
 ## Aufbau
@@ -63,7 +64,7 @@ Mit App-Sperre plus Geführtem Zugriff oder App-Anpinnen kann das Kind weder das
 index.html            Seite mit Startansicht, Player und Eltern-Dialog
 css/app.css           Gestaltung (Custom Properties, light-dark(), Container mit Safe Areas)
 js/app.js             Ablauf: Kategorien, Videoliste, Player-Steuerung, Eltern-Bereich
-js/hold.js            Gedrückt-halten-Logik (Pointer Events + Tastatur, Fortschritt pro Frame)
+js/hold.js            Gesicherte Knöpfe: dreimal tippen oder gedrückt halten (Pointer Events + Tastatur)
 js/youtube.js         Hülle um die YouTube IFrame API (Player wird einmal angelegt)
 js/store.js           Speicherung in localStorage, YouTube-Link-Parser
 js/data.js            Kategorien, Farben, Standardvideos, Standard-Einstellungen

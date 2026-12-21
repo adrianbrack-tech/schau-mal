@@ -1,34 +1,88 @@
 /**
- * Gedrückt-halten-Schaltflächen: eine Aktion löst erst aus, wenn der Knopf
- * die eingestellte Zeit lang ununterbrochen gehalten wird. Ein kurzes Tippen
- * (wie es Kleinkinder tun) zeigt nur einen Hinweis.
+ * Gesicherte Knöpfe. Zwei Arten, eine Aktion auszulösen:
+ *  - 'triple': dreimal schnell hintereinander tippen (Standard)
+ *  - 'hold':   die eingestellte Zeit lang ununterbrochen gedrückt halten
+ * Ein einzelnes Tippen (wie es Kleinkinder tun) zeigt nur einen Hinweis.
  *
- * Funktioniert mit Finger, Maus, Stift und Tastatur (Leertaste/Enter halten).
+ * Funktioniert mit Finger, Maus, Stift und Tastatur (Leertaste/Enter).
  */
 
-const MOVE_TOLERANCE = 36; // px, so viel darf der Finger wandern
+const MOVE_TOLERANCE = 36; // px, so viel darf der Finger beim Halten wandern
+export const TAPS_NEEDED = 3;
+const TAP_GAP_MS = 500; // max. Abstand zwischen zwei Tipps
 
 /**
  * @param {HTMLElement} el
  * @param {{
+ *   mode: () => 'triple' | 'hold',
  *   seconds: () => number,
  *   onConfirm: () => void,
- *   onProgress?: (fraction: number, secondsLeft: number) => void,
+ *   onProgress?: (fraction: number, left: number) => void,
  *   onTap?: () => void,
  *   onEnd?: (confirmed: boolean) => void,
- * }} opts
+ * }} opts  onProgress: left = verbleibende Sekunden (hold) bzw. Tipps (triple)
  * @returns {() => void} entfernt alle Listener
  */
-export function holdable(el, { seconds, onConfirm, onProgress, onTap, onEnd }) {
+export function holdable(el, { mode, seconds, onConfirm, onProgress, onTap, onEnd }) {
   let start = 0;
   let frame = 0;
   let pointerId = /** @type {number | null} */ (null);
   let origin = { x: 0, y: 0 };
   let keyHeld = false;
+  let taps = 0;
+  let tapTimer = 0;
 
   const ms = () => Math.max(500, seconds() * 1000);
-
   const render = (p) => el.style.setProperty('--p', p.toFixed(4));
+
+  const nudge = () => {
+    el.classList.remove('is-nudge');
+    void el.offsetWidth; // Animation neu starten
+    el.classList.add('is-nudge');
+    onTap?.();
+  };
+
+  const confirm = () => {
+    navigator.vibrate?.(40);
+    el.classList.add('is-done');
+    setTimeout(() => el.classList.remove('is-done'), 400);
+    onConfirm();
+  };
+
+  const setActive = (on) => {
+    el.classList.toggle('is-holding', on);
+    if (on) el.setAttribute('aria-pressed', 'true');
+    else el.removeAttribute('aria-pressed');
+  };
+
+  /* ---------- Dreifach-Tippen ---------- */
+
+  const resetTaps = (confirmed) => {
+    clearTimeout(tapTimer);
+    const had = taps;
+    taps = 0;
+    setActive(false);
+    render(0);
+    if (had) onEnd?.(confirmed);
+    if (!confirmed && had) nudge();
+  };
+
+  const tap = () => {
+    clearTimeout(tapTimer);
+    taps += 1;
+    setActive(true);
+    render(taps / TAPS_NEEDED);
+    if (taps >= TAPS_NEEDED) {
+      resetTaps(true);
+      confirm();
+      return;
+    }
+    navigator.vibrate?.(10);
+    onProgress?.(taps / TAPS_NEEDED, TAPS_NEEDED - taps);
+    tapTimer = setTimeout(() => resetTaps(false), TAP_GAP_MS);
+  };
+
+  /* ---------- Gedrückt halten ---------- */
 
   const tick = (now) => {
     const p = Math.min(1, (now - start) / ms());
@@ -43,8 +97,7 @@ export function holdable(el, { seconds, onConfirm, onProgress, onTap, onEnd }) {
 
   const begin = () => {
     start = performance.now();
-    el.classList.add('is-holding');
-    el.setAttribute('aria-pressed', 'true');
+    setActive(true);
     onProgress?.(0, Math.ceil(ms() / 1000));
     frame = requestAnimationFrame(tick);
   };
@@ -57,27 +110,24 @@ export function holdable(el, { seconds, onConfirm, onProgress, onTap, onEnd }) {
     start = 0;
     pointerId = null;
     keyHeld = false;
-    el.classList.remove('is-holding');
-    el.removeAttribute('aria-pressed');
+    setActive(false);
     render(0);
     onEnd?.(confirmed);
-    if (confirmed) {
-      navigator.vibrate?.(40);
-      el.classList.add('is-done');
-      setTimeout(() => el.classList.remove('is-done'), 400);
-      onConfirm();
-    } else if (shortTap) {
-      el.classList.remove('is-nudge');
-      void el.offsetWidth; // Animation neu starten
-      el.classList.add('is-nudge');
-      onTap?.();
-    }
+    if (confirmed) confirm();
+    else if (shortTap) nudge();
   };
+
+  /* ---------- Eingaben ---------- */
 
   /** @param {PointerEvent} e */
   const down = (e) => {
-    if (start || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
     e.preventDefault();
+    if (mode() === 'triple') {
+      if (e.isPrimary) tap();
+      return;
+    }
+    if (start) return;
     pointerId = e.pointerId;
     origin = { x: e.clientX, y: e.clientY };
     try {
@@ -103,7 +153,12 @@ export function holdable(el, { seconds, onConfirm, onProgress, onTap, onEnd }) {
   const keydown = (e) => {
     if (e.key !== ' ' && e.key !== 'Enter') return;
     e.preventDefault();
-    if (e.repeat || start) return;
+    if (e.repeat) return;
+    if (mode() === 'triple') {
+      tap();
+      return;
+    }
+    if (start) return;
     keyHeld = true;
     begin();
   };
@@ -113,7 +168,10 @@ export function holdable(el, { seconds, onConfirm, onProgress, onTap, onEnd }) {
     if ((e.key === ' ' || e.key === 'Enter') && keyHeld) finish(false);
   };
 
-  const cancel = () => finish(false);
+  const cancel = () => {
+    finish(false);
+    if (taps) resetTaps(false);
+  };
   const block = (e) => e.preventDefault();
 
   el.addEventListener('pointerdown', down);
@@ -126,6 +184,7 @@ export function holdable(el, { seconds, onConfirm, onProgress, onTap, onEnd }) {
   el.addEventListener('blur', cancel);
   el.addEventListener('contextmenu', block);
   el.addEventListener('click', block);
+  el.addEventListener('dblclick', block);
 
   return () => {
     cancel();
@@ -139,5 +198,6 @@ export function holdable(el, { seconds, onConfirm, onProgress, onTap, onEnd }) {
     el.removeEventListener('blur', cancel);
     el.removeEventListener('contextmenu', block);
     el.removeEventListener('click', block);
+    el.removeEventListener('dblclick', block);
   };
 }

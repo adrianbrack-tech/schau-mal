@@ -128,7 +128,39 @@ const digger = () =>
     'Bagger',
   );
 
-export const ART = { heli, tiere: cow, glocken: bell, traktor: tractor, bagger: digger };
+const kid = () =>
+  wrap(
+    `${shadow(60, 34)}
+    <g class="wave">
+      <rect x="85" y="56" width="11" height="28" rx="5.5" fill="#ff8a1f" transform="rotate(22 90.5 82)"/>
+      <circle cx="101" cy="53" r="6.8" fill="#ffd6b0"/>
+    </g>
+    <path d="M27 92c0-14 12-22 33-22s33 8 33 22z" fill="#ff8a1f"/>
+    <path d="M66 71c15 2 26 9 27 21H76z" fill="#e06a00" stroke="none"/>
+    <path d="M27 92c0-14 12-22 33-22s33 8 33 22z" fill="none"/>
+    <path d="M33 84.5h54" stroke="#f2f6ff" stroke-width="4.4"/>
+    <path d="M49 72l11 9 11-9" fill="#2f86f6"/>
+    <circle cx="40" cy="52" r="4.6" fill="#ffd6b0"/>
+    <circle cx="80" cy="52" r="4.6" fill="#ffd6b0"/>
+    <circle cx="60" cy="50" r="20" fill="#ffd6b0"/>
+    <path d="M66 31c9 3 14 10 14 19s-6 17-15 19c6-6 8-13 8-20s-2-13-7-18z" fill="#f4bb8e" stroke="none"/>
+    <circle cx="60" cy="50" r="20" fill="none"/>
+    <circle cx="52" cy="53" r="3.4" fill="${INK}" stroke="none"/><circle cx="53.2" cy="51.8" r="1.1" fill="#fff" stroke="none"/>
+    <circle cx="68" cy="53" r="3.4" fill="${INK}" stroke="none"/><circle cx="69.2" cy="51.8" r="1.1" fill="#fff" stroke="none"/>
+    <ellipse cx="46.5" cy="60" rx="3.6" ry="2.4" fill="#ff8fa3" stroke="none" opacity=".7"/>
+    <ellipse cx="73.5" cy="60" rx="3.6" ry="2.4" fill="#ff8fa3" stroke="none" opacity=".7"/>
+    <path d="M53 60.5h14c0 4.6-3 7.6-7 7.6s-7-3-7-7.6z" fill="#c9566f"/>
+    <path d="M38 41c0-14 10-23 22-23s22 9 22 23z" fill="#ffd23f"/>
+    <path d="M65 18.6c10 2.4 17 10.4 17 22.4H67z" fill="#e6b000" stroke="none"/>
+    <path d="M38 41c0-14 10-23 22-23s22 9 22 23z" fill="none"/>
+    <rect x="56" y="16" width="8" height="25" rx="3" fill="#ffe27a"/>
+    <path d="M44 27c2-3 5-5 8-6" fill="none" stroke="#fff" stroke-width="2.6" opacity=".85"/>
+    <rect x="31" y="38.5" width="58" height="7" rx="3.5" fill="#ffd23f"/>
+    <path d="M70 41h17" stroke="#e6b000" stroke-width="3" opacity=".9"/>`,
+    'Kind mit Bauhelm',
+  );
+
+export const ART = { heli, tiere: cow, glocken: bell, traktor: tractor, bagger: digger, moritz: kid };
 
 /** Kleine UI-Symbole, Strichstärke 2.4 auf 24×24. */
 const icon = (d, fill = false) =>

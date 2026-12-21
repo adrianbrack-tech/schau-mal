@@ -37,10 +37,10 @@
     <div class="bar">
       <h1 class="logo">Schau mal!</h1>
       <button class="parent hold" id="parentBtn" type="button" data-icon="lock"
-        aria-label="Eltern-Bereich – gedrückt halten" aria-describedby="parentHint">
+        data-label="Eltern-Bereich" aria-label="Eltern-Bereich" aria-describedby="parentHint">
         <span class="label">Eltern</span>
       </button>
-      <span id="parentHint" hidden><span class="hold-s">5</span> Sekunden gedrückt halten</span>
+      <span id="parentHint" hidden>dreimal schnell tippen</span>
     </div>
     <nav class="cats" id="cats" role="tablist" aria-label="Kategorien"></nav>
     <svg class="hills" viewBox="0 0 1200 120" preserveAspectRatio="none" aria-hidden="true" focusable="false">
@@ -80,21 +80,21 @@
     <div class="ui">
       <div class="ui-top">
         <button class="hold round" id="btnClose" type="button" data-action="close" data-icon="close"
-          aria-label="Video schließen – gedrückt halten"></button>
+          data-label="Video schließen" aria-label="Video schließen"></button>
         <p class="v-title" id="vTitle"></p>
         <button class="hold round" id="btnFs" type="button" data-action="fullscreen" data-icon="expand"
-          aria-label="Vollbild – gedrückt halten"></button>
+          data-label="Vollbild" aria-label="Vollbild"></button>
       </div>
       <div class="ui-mid">
-        <button class="hold round" type="button" data-action="prev" data-icon="prev" aria-label="Vorheriges Video – gedrückt halten"></button>
-        <button class="hold round big" id="btnPlay" type="button" data-action="play" data-icon="pause" aria-label="Pause – gedrückt halten"></button>
-        <button class="hold round" type="button" data-action="next" data-icon="next" aria-label="Nächstes Video – gedrückt halten"></button>
+        <button class="hold round" type="button" data-action="prev" data-icon="prev" data-label="Vorheriges Video" aria-label="Vorheriges Video"></button>
+        <button class="hold round big" id="btnPlay" type="button" data-action="play" data-icon="pause" data-label="Pause" aria-label="Pause"></button>
+        <button class="hold round" type="button" data-action="next" data-icon="next" data-label="Nächstes Video" aria-label="Nächstes Video"></button>
       </div>
       <div class="ui-bottom">
         <div class="track" aria-hidden="true"><div class="fill" id="fill"></div></div>
         <div class="ui-row">
           <span class="time" id="time"></span>
-          <button class="hold round small" id="btnMute" type="button" data-action="mute" data-icon="sound" aria-label="Ton aus – gedrückt halten"></button>
+          <button class="hold round small" id="btnMute" type="button" data-action="mute" data-icon="sound" data-label="Ton aus" aria-label="Ton aus"></button>
         </div>
       </div>
     </div>
@@ -112,7 +112,7 @@
         <h3>Sperre im Video</h3>
         <p class="note" id="holdNote"></p>
         <fieldset class="field">
-          <legend>Knöpfe gedrückt halten</legend>
+          <legend>Knöpfe auslösen durch</legend>
           <div class="seg" id="holdChoices"></div>
         </fieldset>
         <fieldset class="field">

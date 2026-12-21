@@ -11,6 +11,11 @@ import { ART, ICONS } from './art.js';
     String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const catById = (id) => CATEGORIES.find((c) => c.id === id) ?? CATEGORIES[0];
   const holdSeconds = () => store.settings.holdSeconds;
+  const unlockMode = () => store.settings.unlock;
+  const triple = () => unlockMode() === 'triple';
+  /** Wie man einen gesicherten Knopf auslöst – lang und kurz formuliert. */
+  const howTo = () => (triple() ? 'dreimal schnell tippen' : `${holdSeconds()} Sekunden gedrückt halten`);
+  const howToShort = () => (triple() ? '3× tippen' : `${holdSeconds()} Sek. halten`);
   const fmt = (t) => {
     const s = Math.max(0, Math.floor(t));
     const h = Math.floor(s / 3600);
@@ -22,6 +27,16 @@ import { ART, ICONS } from './art.js';
   /* ---------- Symbole in die statischen Knöpfe setzen ---------- */
   $$('[data-icon]').forEach((el) => el.insertAdjacentHTML('afterbegin', ICONS[el.dataset.icon] ?? ''));
   $$('.hold').forEach((el) => el.insertAdjacentHTML('beforeend', '<span class="ring" aria-hidden="true"></span>'));
+
+  /** Bildschirmleser-Text: Name des Knopfs plus wie man ihn auslöst. */
+  function setLabel(btn, text) {
+    btn.dataset.label = text;
+    btn.setAttribute('aria-label', `${text} – ${howTo()}`);
+  }
+  function syncLabels() {
+    $$('.hold[data-label]').forEach((b) => setLabel(b, b.dataset.label));
+    $('#parentHint').textContent = howTo();
+  }
 
   /* ---------- Toast ---------- */
   const toastEl = $('#toast');
@@ -220,19 +235,19 @@ import { ART, ICONS } from './art.js';
     if (ms) hintTimer = setTimeout(() => hintEl.classList.remove('is-on'), ms);
   }
 
-  const holdHint = () => `Für Eltern: Knopf ${holdSeconds()} Sekunden gedrückt halten`;
-  const tapHint = (what = 'Knopf') => `Für Eltern: doppelt tippen, dann ${what} ${holdSeconds()} Sek. halten`;
+  const holdHint = () => `Für Eltern: Knopf ${howTo()}`;
+  const tapHint = (what = 'Knopf') => `Für Eltern: doppelt tippen, dann ${what} ${howToShort()}`;
   let introShown = false;
 
   function setPlayIcon(playing) {
     btnPlay.querySelector('.ico').outerHTML = playing ? ICONS.pause : ICONS.play;
-    btnPlay.setAttribute('aria-label', `${playing ? 'Pause' : 'Abspielen'} – ${holdSeconds()} Sekunden gedrückt halten`);
+    setLabel(btnPlay, playing ? 'Pause' : 'Abspielen');
   }
 
   function setMuteIcon() {
     const muted = yt.isMuted();
     btnMute.querySelector('.ico').outerHTML = muted ? ICONS.muted : ICONS.sound;
-    btnMute.setAttribute('aria-label', `${muted ? 'Ton an' : 'Ton aus'} – ${holdSeconds()} Sekunden gedrückt halten`);
+    setLabel(btnMute, muted ? 'Ton an' : 'Ton aus');
   }
 
   function updateProgress() {
@@ -476,6 +491,7 @@ import { ART, ICONS } from './art.js';
 
   $$('.hold', playerEl).forEach((btn) => {
     holdable(btn, {
+      mode: unlockMode,
       seconds: holdSeconds,
       onConfirm: () => {
         hintEl.classList.remove('is-on');
@@ -484,7 +500,7 @@ import { ART, ICONS } from './art.js';
       onProgress: (p, left) => {
         session.holding = true;
         showUI(true);
-        hint(p < 1 ? `Weiter halten … ${left}` : '', 0);
+        hint(p < 1 ? (triple() ? `Noch ${left}× tippen` : `Weiter halten … ${left}`) : '', 0);
       },
       onTap: () => hint(holdHint()),
       onEnd: (confirmed) => {
@@ -518,7 +534,7 @@ import { ART, ICONS } from './art.js';
   const onFsChange = () => {
     const on = Boolean(fsElement());
     btnFs.querySelector('.ico').outerHTML = on ? ICONS.shrink : ICONS.expand;
-    btnFs.setAttribute('aria-label', `${on ? 'Vollbild beenden' : 'Vollbild'} – ${holdSeconds()} Sekunden gedrückt halten`);
+    setLabel(btnFs, on ? 'Vollbild beenden' : 'Vollbild');
   };
   document.addEventListener('fullscreenchange', onFsChange);
   document.addEventListener('webkitfullscreenchange', onFsChange);
@@ -540,12 +556,13 @@ import { ART, ICONS } from './art.js';
   let manageCat = currentCat;
 
   holdable(parentBtn, {
+    mode: unlockMode,
     seconds: holdSeconds,
     onConfirm: openSettings,
     onProgress: (p, left) => {
-      parentBtn.querySelector('.label').textContent = p < 1 ? `Halten … ${left}` : 'Eltern';
+      parentBtn.querySelector('.label').textContent = p < 1 ? (triple() ? `Noch ${left}×` : `Halten … ${left}`) : 'Eltern';
     },
-    onTap: () => toast(`Eltern-Bereich: ${holdSeconds()} Sekunden gedrückt halten`),
+    onTap: () => toast(`Eltern-Bereich: ${howTo()}`),
     onEnd: () => {
       parentBtn.querySelector('.label').textContent = 'Eltern';
     },
@@ -561,20 +578,30 @@ import { ART, ICONS } from './art.js';
 
   function syncSettingsForm() {
     const s = store.settings;
-    $$('input[name="hold"]', dlg).forEach((r) => ((/** @type {HTMLInputElement} */ (r)).checked = Number(r.value) === s.holdSeconds));
+    $$('input[name="unlock"]', dlg).forEach(
+      (r) =>
+        ((/** @type {HTMLInputElement} */ (r)).checked =
+          r.value === 'triple' ? s.unlock === 'triple' : s.unlock === 'hold' && Number(r.value) === s.holdSeconds),
+    );
     $$('input[name="afterEnd"]', dlg).forEach((r) => ((/** @type {HTMLInputElement} */ (r)).checked = r.value === s.afterEnd));
     /** @type {HTMLInputElement} */ ($('#optFs')).checked = s.fullscreen;
-    $('#holdNote').textContent = `Im Video erscheinen die Knöpfe erst nach doppeltem Tippen. Sie und der Eltern-Knopf reagieren erst nach ${s.holdSeconds} Sekunden Halten.`;
-    $$('.hold-s').forEach((el) => (el.textContent = String(s.holdSeconds)));
+    $('#holdNote').textContent = `Im Video erscheinen die Knöpfe erst nach doppeltem Tippen. Dann einen Knopf ${
+      s.unlock === 'triple' ? 'dreimal schnell antippen' : `${s.holdSeconds} Sekunden gedrückt halten`
+    }. Das gilt auch für den Eltern-Knopf.`;
   }
 
-  $('#holdChoices').innerHTML = HOLD_CHOICES.map(
-    (n) => `<label><input type="radio" name="hold" value="${n}" id="hold-${n}"><span>${n} Sek.</span></label>`,
-  ).join('');
+  $('#holdChoices').innerHTML = [
+    '<label><input type="radio" name="unlock" value="triple" id="unlock-triple"><span>3× tippen</span></label>',
+    ...HOLD_CHOICES.map(
+      (n) => `<label><input type="radio" name="unlock" value="${n}" id="hold-${n}"><span>${n} Sek. halten</span></label>`,
+    ),
+  ].join('');
 
   dlg.addEventListener('change', (e) => {
     const t = /** @type {HTMLInputElement} */ (e.target);
-    if (t.name === 'hold') store.setSettings({ holdSeconds: Number(t.value) });
+    if (t.name === 'unlock') {
+      store.setSettings(t.value === 'triple' ? { unlock: 'triple' } : { unlock: 'hold', holdSeconds: Number(t.value) });
+    }
     if (t.name === 'afterEnd') store.setSettings({ afterEnd: /** @type {any} */ (t.value) });
     if (t.id === 'optFs') store.setSettings({ fullscreen: t.checked });
     syncSettingsForm();
@@ -714,11 +741,12 @@ import { ART, ICONS } from './art.js';
   syncOnline();
 
   /* ---------- Start ---------- */
+  syncLabels();
   renderCats();
   renderGrid();
   syncSettingsForm();
   store.subscribe(() => {
-    $$('.hold-s').forEach((el) => (el.textContent = String(holdSeconds())));
+    syncLabels();
   });
 
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
