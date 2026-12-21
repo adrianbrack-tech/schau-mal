@@ -1,15 +1,16 @@
-import { CATEGORIES, HOLD_CHOICES } from './data.js';
-import { store, parseYouTubeId, thumb } from './store.js';
+import { HOLD_CHOICES } from './data.js';
+import { store, parseYouTubeId, thumb, matchCatalog, matchArt } from './store.js';
 import { holdable } from './hold.js';
 import { createPlayer, STATE } from './youtube.js';
-import { ART, ICONS } from './art.js';
+import { ART, ICONS, artFor } from './art.js';
 
 {
   const $ = (sel, root = document) => /** @type {HTMLElement} */ (root.querySelector(sel));
   const $$ = (sel, root = document) => /** @type {HTMLElement[]} */ ([...root.querySelectorAll(sel)]);
   const esc = (s) =>
     String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-  const catById = (id) => CATEGORIES.find((c) => c.id === id) ?? CATEGORIES[0];
+  const catById = (id) => store.category(id) ?? store.categories()[0];
+  const countText = (n) => (n === 1 ? '1 Video' : `${n} Videos`);
   const holdSeconds = () => store.settings.holdSeconds;
   const unlockMode = () => store.settings.unlock;
   const triple = () => unlockMode() === 'triple';
@@ -71,12 +72,13 @@ import { ART, ICONS } from './art.js';
   let currentCat = store.lastCategory;
 
   function renderCats() {
-    catsEl.innerHTML = CATEGORIES.map(
+    currentCat = catById(currentCat).id;
+    catsEl.innerHTML = store.categories().map(
       (c) => `
       <button class="cat" role="tab" id="tab-${c.id}" data-cat="${c.id}" aria-controls="panel"
         aria-selected="${c.id === currentCat}" tabindex="${c.id === currentCat ? 0 : -1}"
         style="--c:${c.color};--on:${c.ink}">
-        <span class="cat-art">${ART[c.id]()}</span>
+        <span class="cat-art">${artFor(c)}</span>
         <span class="cat-name">${esc(c.name)}</span>
       </button>`,
     ).join('');
@@ -90,8 +92,8 @@ import { ART, ICONS } from './art.js';
     panel.style.setProperty('--on', cat.ink);
     panel.setAttribute('aria-labelledby', `tab-${cat.id}`);
     $('#catTitle').textContent = cat.name;
-    $('#catCount').textContent = list.length === 1 ? '1 Video' : `${list.length} Videos`;
-    $('#catArt').innerHTML = ART[cat.id]();
+    $('#catCount').textContent = countText(list.length);
+    $('#catArt').innerHTML = artFor(cat);
     gridEl.innerHTML = list.length
       ? list
           .map(
@@ -135,10 +137,11 @@ import { ART, ICONS } from './art.js';
     const keys = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
     if (!(e.key in keys) && e.key !== 'Home' && e.key !== 'End') return;
     e.preventDefault();
-    const i = CATEGORIES.findIndex((c) => c.id === currentCat);
-    const n = CATEGORIES.length;
+    const list = store.categories();
+    const i = list.findIndex((c) => c.id === currentCat);
+    const n = list.length;
     const next = e.key === 'Home' ? 0 : e.key === 'End' ? n - 1 : (i + keys[e.key] + n) % n;
-    selectCat(CATEGORIES[next].id, true);
+    selectCat(list[next].id, true);
   });
 
   gridEl.addEventListener('click', (e) => {
@@ -200,7 +203,7 @@ import { ART, ICONS } from './art.js';
     playerEl.dataset.cover = mode ?? '';
     coverEl.hidden = !mode;
     $('#coverText').textContent = text;
-    $('#coverArt').innerHTML = mode === 'ended' ? ART[session.catId]?.() ?? '' : '';
+    $('#coverArt').innerHTML = mode === 'ended' ? artFor(catById(session.catId)) : '';
   }
 
   function current() {
@@ -571,7 +574,9 @@ import { ART, ICONS } from './art.js';
   function openSettings() {
     manageCat = currentCat;
     syncSettingsForm();
+    renderCatManage();
     renderManage();
+    resetNewCatForm();
     $('#addMsg').textContent = '';
     dlg.showModal();
   }
@@ -607,8 +612,143 @@ import { ART, ICONS } from './art.js';
     syncSettingsForm();
   });
 
+  /* Kategorien: sichtbare verwalten, fertige hinzufügen, eigene anlegen */
+  const catListEl = $('#catList');
+  const offersEl = $('#catOffers');
+  const newCatForm = /** @type {HTMLFormElement} */ ($('#newCatForm'));
+  const newCatName = /** @type {HTMLInputElement} */ ($('#newCatName'));
+  const newCatMsg = $('#newCatMsg');
+  const newCatBtnLabel = $('#newCatBtn .label');
+  let artTouched = false;
+
+  $('#artChoices').innerHTML = Object.keys(ART)
+    .map((key) => `<label class="art-choice"><input type="radio" name="newArt" value="${key}"><span>${ART[key]()}</span></label>`)
+    .join('');
+
+  function renderCatManage() {
+    const cats = store.categories();
+    const single = cats.length <= 1;
+    catListEl.innerHTML = cats
+      .map(
+        (c) => `
+        <li>
+          <span class="cl-art" style="--c:${c.color}">${artFor(c)}</span>
+          <span class="cl-name">${esc(c.name)}${c.custom ? ' <em>eigene</em>' : ''}<small>${countText(store.videos(c.id).length)}</small></span>
+          <button type="button" class="icon-btn" data-remove-cat="${esc(c.id)}" aria-label="${esc(c.name)} entfernen"${
+            single ? ' disabled title="Eine Kategorie muss bleiben"' : ''
+          }>${ICONS.trash}</button>
+        </li>`,
+      )
+      .join('');
+    const offers = store.available();
+    offersEl.innerHTML = offers.length
+      ? offers
+          .map(
+            (c) => `
+        <button type="button" class="offer" data-add-cat="${c.id}" style="--c:${c.color};--on:${c.ink}" aria-label="${esc(c.name)} mit ${countText(c.videos.length)} hinzufügen">
+          <span class="plus" aria-hidden="true">${ICONS.plus}</span>
+          ${artFor(c)}
+          <b>${esc(c.name)}</b>
+          <small>${countText(c.videos.length)}</small>
+        </button>`,
+          )
+          .join('')
+      : '<p class="note">Alle fertigen Kategorien sind schon da.</p>';
+  }
+
+  /** Nach jeder Änderung an Kategorien: beide Listen im Dialog neu zeichnen. */
+  function refreshManage() {
+    if (!store.category(manageCat)) manageCat = store.categories()[0].id;
+    renderCatManage();
+    renderManage();
+    syncNewCatHint();
+  }
+
+  catListEl.addEventListener('click', (e) => {
+    const b = /** @type {HTMLElement} */ (e.target).closest('[data-remove-cat]');
+    if (!b) return;
+    const cat = store.category(b.dataset.removeCat);
+    const snap = cat && store.removeCategory(cat.id);
+    if (!snap) return;
+    refreshManage();
+    // Mit Tastatur bedient: Fokus auf die Zeile, die nachgerückt ist.
+    if (/** @type {MouseEvent} */ (e).detail === 0) {
+      const btns = $$('[data-remove-cat]', catListEl);
+      btns[Math.min(snap.index, btns.length - 1)]?.focus();
+    }
+    toast(`${cat.name} entfernt`, {
+      label: 'Rückgängig',
+      run: () => {
+        store.restoreCategory(snap);
+        refreshManage();
+      },
+    });
+  });
+
+  offersEl.addEventListener('click', (e) => {
+    const b = /** @type {HTMLElement} */ (e.target).closest('[data-add-cat]');
+    if (!b || !store.addCategory(b.dataset.addCat)) return;
+    const cat = store.category(b.dataset.addCat);
+    refreshManage();
+    toast(`${cat.name} hinzugefügt`);
+  });
+
+  /** @param {string} art */
+  function pickArt(art) {
+    const radio = /** @type {HTMLInputElement | null} */ (dlg.querySelector(`input[name="newArt"][value="${art}"]`));
+    if (radio) radio.checked = true;
+  }
+
+  /** Passt der Name zu einer fertigen Kategorie? Dann gleich die mit Videos anbieten. */
+  function syncNewCatHint() {
+    const name = newCatName.value.trim();
+    const match = name ? matchCatalog(name) : undefined;
+    const offer = match && !store.category(match.id) ? match : undefined;
+    if (!artTouched) pickArt(name ? matchArt(name) : 'tv');
+    newCatBtnLabel.textContent = offer ? `${offer.name} hinzufügen` : 'Anlegen';
+    newCatMsg.dataset.tone = '';
+    if (offer) newCatMsg.textContent = `Dafür gibt es fertige Videos: ${offer.name} mit ${countText(offer.videos.length)}.`;
+    else if (match) newCatMsg.textContent = `${match.name} ist schon da. Anlegen erstellt eine zusätzliche, leere Kategorie.`;
+    else newCatMsg.textContent = name ? 'Neue Kategorie ohne Videos. Die fügst du danach unten per YouTube-Link hinzu.' : '';
+  }
+
+  function resetNewCatForm() {
+    newCatForm.reset();
+    artTouched = false;
+    syncNewCatHint();
+  }
+
+  newCatName.addEventListener('input', syncNewCatHint);
+  $('#artChoices').addEventListener('change', () => (artTouched = true));
+
+  newCatForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const name = newCatName.value.trim();
+    if (!name) return;
+    const match = matchCatalog(name);
+    if (match && store.addCategory(match.id)) {
+      resetNewCatForm();
+      refreshManage();
+      newCatMsg.textContent = `${match.name} mit ${countText(match.videos.length)} hinzugefügt.`;
+      newCatMsg.dataset.tone = 'good';
+      return;
+    }
+    const art = /** @type {HTMLInputElement | null} */ (dlg.querySelector('input[name="newArt"]:checked'))?.value ?? 'tv';
+    const id = store.createCategory(name, art);
+    if (!id) return;
+    resetNewCatForm();
+    manageCat = id;
+    refreshManage();
+    newCatMsg.textContent = `${name} angelegt. Füge jetzt unten Videos hinzu.`;
+    newCatMsg.dataset.tone = 'good';
+    const addMsg = $('#addMsg');
+    addMsg.textContent = `${name} ist angelegt. Hier YouTube-Links einfügen.`;
+    addMsg.dataset.tone = 'good';
+    $('#addUrl').focus();
+  });
+
   function renderManage() {
-    $('#manageCats').innerHTML = CATEGORIES.map(
+    $('#manageCats').innerHTML = store.categories().map(
       (c) => `<button type="button" class="chip" data-cat="${c.id}" aria-pressed="${c.id === manageCat}" style="--c:${c.color};--on:${c.ink}">${esc(c.name)}</button>`,
     ).join('');
     const list = store.videos(manageCat);
@@ -641,12 +781,14 @@ import { ART, ICONS } from './art.js';
     const cat = manageCat;
     const video = store.videos(cat).find((v) => v.id === id);
     store.remove(cat, id);
+    renderCatManage();
     renderManage();
     if (video) {
       toast('Video entfernt', {
         label: 'Rückgängig',
         run: () => {
           store.add(cat, { id: video.id, title: video.title });
+          renderCatManage();
           renderManage();
         },
       });
@@ -685,7 +827,8 @@ import { ART, ICONS } from './art.js';
         msg.dataset.tone = 'bad';
         return;
       }
-      if (res.ok && !title) title = String((await res.json()).title ?? '').slice(0, 120);
+      // „Titel | Sendung | Sender“ → nur der Titel
+      if (res.ok && !title) title = String((await res.json()).title ?? '').split(/\s+\|\s+/)[0].trim().slice(0, 120);
     } catch {
       /* offline oder blockiert: trotzdem hinzufügen, der Player prüft beim Abspielen */
     } finally {
@@ -695,10 +838,12 @@ import { ART, ICONS } from './art.js';
     msg.textContent = added ? `Hinzugefügt: ${title || 'Eigenes Video'}` : 'Dieses Video ist schon in der Liste.';
     msg.dataset.tone = added ? 'good' : '';
     if (added) form.reset();
+    renderCatManage();
     renderManage();
   });
 
   const resetBtn = $('#resetBtn');
+  const resetLabel = resetBtn.textContent;
   let resetArmed = 0;
   resetBtn.addEventListener('click', () => {
     if (!resetArmed) {
@@ -706,7 +851,7 @@ import { ART, ICONS } from './art.js';
       resetBtn.classList.add('is-armed');
       resetArmed = setTimeout(() => {
         resetArmed = 0;
-        resetBtn.textContent = 'Standardauswahl wiederherstellen';
+        resetBtn.textContent = resetLabel;
         resetBtn.classList.remove('is-armed');
       }, 4000);
       return;
@@ -714,10 +859,10 @@ import { ART, ICONS } from './art.js';
     clearTimeout(resetArmed);
     resetArmed = 0;
     store.resetVideos();
-    resetBtn.textContent = 'Standardauswahl wiederherstellen';
+    resetBtn.textContent = resetLabel;
     resetBtn.classList.remove('is-armed');
-    renderManage();
-    toast('Standardvideos wiederhergestellt');
+    refreshManage();
+    toast('Kategorien und Videos zurückgesetzt');
   });
 
   $('#settingsDone').addEventListener('click', () => dlg.close());
@@ -726,11 +871,16 @@ import { ART, ICONS } from './art.js';
       toastEl.hidePopover?.();
       document.body.append(toastEl);
     }
-    renderGrid();
+    renderCats();
+    selectCat(currentCat);
   });
-  // Klick auf den abgedunkelten Hintergrund schließt den Dialog.
+  // Tipp auf den abgedunkelten Hintergrund schließt den Dialog – aber nur, wenn er dort
+  // auch begonnen hat (nicht der Nachklick vom Eltern-Knopf, der den Dialog geöffnet hat).
+  let downOnBackdrop = false;
+  dlg.addEventListener('pointerdown', (e) => (downOnBackdrop = e.target === dlg));
   dlg.addEventListener('click', (e) => {
-    if (e.target === dlg) dlg.close();
+    if (e.target === dlg && downOnBackdrop) dlg.close();
+    downOnBackdrop = false;
   });
 
   /* ---------- Offline-Hinweis ---------- */

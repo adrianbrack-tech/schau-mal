@@ -131,6 +131,24 @@
       </section>
 
       <section>
+        <h3>Kategorien</h3>
+        <ul class="cat-list" id="catList"></ul>
+        <h4 class="sub">Kategorie hinzufügen</h4>
+        <p class="note">Fertige Kategorien mit ausgesuchten Videos. Alle liefen im Test ohne Werbung.</p>
+        <div class="offers" id="catOffers"></div>
+        <form class="add" id="newCatForm" autocomplete="off">
+          <label for="newCatName">Oder eigene Kategorie anlegen</label>
+          <input id="newCatName" name="name" type="text" maxlength="24" placeholder="z. B. Kräne oder Busse" required>
+          <fieldset class="art-pick">
+            <legend>Bild</legend>
+            <div class="art-choices" id="artChoices"></div>
+          </fieldset>
+          <button type="submit" class="btn primary" id="newCatBtn" data-icon="plus"><span class="label">Anlegen</span></button>
+          <p class="msg" id="newCatMsg" role="status" aria-live="polite"></p>
+        </form>
+      </section>
+
+      <section>
         <h3>Videos</h3>
         <div class="chips" id="manageCats" role="group" aria-label="Kategorie wählen"></div>
         <form class="add" id="addForm" autocomplete="off">
@@ -142,7 +160,7 @@
           <p class="msg" id="addMsg" role="status" aria-live="polite"></p>
         </form>
         <ul class="manage" id="manageList"></ul>
-        <button type="button" class="btn ghost" id="resetBtn">Standardauswahl wiederherstellen</button>
+        <button type="button" class="btn ghost" id="resetBtn">Kategorien und Videos zurücksetzen</button>
       </section>
 
       <section class="tips">

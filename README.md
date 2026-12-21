@@ -1,13 +1,13 @@
 # Schau mal!
 
-Eine kleine Web-App (PWA) für Kleinkinder: Videos von Hubschraubern, Tieren, Glocken, Traktoren und Baggern, dazu alle Folgen von „Moritz und die Maschinen“.
+Eine kleine Web-App (PWA) für Kleinkinder: Videos von Hubschraubern, Tieren, Glocken, Traktoren und Baggern. Im Eltern-Bereich lassen sich weitere Kategorien hinzufügen oder eigene anlegen.
 
 **Die Sperre:** Läuft ein Video, kommt das Kind an keinen YouTube-Knopf. Die Knöpfe (Pause, Schließen, Vor/Zurück, Ton, Vollbild) erscheinen erst, wenn man **doppelt auf den Bildschirm tippt**. Ein einfacher Tipp blendet sie wieder aus. Und auch dann reagiert ein Knopf erst, wenn man ihn **dreimal schnell antippt**. Ein Ring um den Knopf zeigt, wie viele Tipps noch fehlen. Im Eltern-Bereich lässt sich stattdessen Gedrückthalten (3, 5 oder 10 Sekunden) einstellen.
 
 ## Was die App kann
 
-- 6 Kategorien mit ausgewählten Videos, überwiegend echte Aufnahmen und Sendungen von Die Maus, Der Elefant und Checker. Alle im Dezember 2026 geprüft: vorhanden, fürs Einbetten freigegeben und im Test ohne Werbung.
-- Kategorie „Moritz“: 22 Folgen „Moritz und die Maschinen“ (Der Elefant, WDR), in denen ein Junge Bagger, Traktoren, Müllwagen, Feuerwehr, Lok und mehr erklärt.
+- 5 Kategorien beim ersten Start, 7 weitere fertig zum Hinzufügen: Feuerwehr, Müllauto, Eisenbahn, Flugzeuge, Schiffe, Polizei, Autos. Zusammen über 100 ausgewählte Videos, überwiegend echte Aufnahmen und Sendungen von Die Maus, Der Elefant und Checker. Alle im Dezember 2026 geprüft: vorhanden, fürs Einbetten freigegeben und im Test ohne Werbung. Jedes Video steht nur in einer Kategorie.
+- Alle 22 Folgen „Moritz und die Maschinen“ (Der Elefant, WDR) sind auf die passenden Kategorien verteilt: Bagger, Traktoren, Feuerwehr, Müllauto, Eisenbahn, Schiffe und Autos.
 - Gesperrter Player:
   - Eine unsichtbare Schicht liegt über dem YouTube-Video. Tipps erreichen YouTube nie, also gibt es keine Links zu YouTube, keine Vorschläge, kein Teilen.
   - YouTube-Tastenkürzel sind aus. Andere Tasten werden verschluckt.
@@ -18,7 +18,9 @@ Eine kleine Web-App (PWA) für Kleinkinder: Videos von Hubschraubern, Tieren, Gl
   - Knöpfe auslösen durch: dreimal tippen (Standard) oder 3, 5 bzw. 10 Sekunden halten
   - Wenn ein Video zu Ende ist: nächstes Video, wiederholen oder anhalten
   - Vollbild beim Start an oder aus
-  - Eigene YouTube-Links hinzufügen, Videos entfernen (mit Rückgängig), Standardauswahl wiederherstellen
+  - Kategorien entfernen (mit Rückgängig) und fertige Kategorien mit einem Tipp hinzufügen, jeweils mit Videos und eigenem Bild
+  - Eigene Kategorie anlegen: Die App erkennt den Namen. „Züge“ schlägt die fertige Kategorie Eisenbahn vor, „Kräne“ bekommt das Bagger-Bild. Für Namen ohne fertige Kategorie fügst du die Videos per Link hinzu.
+  - Eigene YouTube-Links hinzufügen, Videos entfernen (mit Rückgängig), Kategorien und Videos auf den Anfang zurücksetzen
 - Installierbar auf dem Home-Bildschirm. Startet dann ohne Adressleiste und lädt auch bei schwachem Netz sofort.
 - Hell und dunkel, für Handy, Tablet und Computer, mit Tastatur und Screenreader bedienbar.
 
@@ -67,7 +69,7 @@ js/app.js             Ablauf: Kategorien, Videoliste, Player-Steuerung, Eltern-B
 js/hold.js            Gesicherte Knöpfe: dreimal tippen oder gedrückt halten (Pointer Events + Tastatur)
 js/youtube.js         Hülle um die YouTube IFrame API (Player wird einmal angelegt)
 js/store.js           Speicherung in localStorage, YouTube-Link-Parser
-js/data.js            Kategorien, Farben, Standardvideos, Standard-Einstellungen
+js/data.js            Katalog aller Kategorien (Farben, Bild, Suchwörter, Videos), Standard-Einstellungen
 js/art.js             SVG-Illustrationen und Symbole
 sw.js                 Service Worker (App-Dateien offline, Vorschaubilder im Cache)
 manifest.webmanifest  PWA-Manifest

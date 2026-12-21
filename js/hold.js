@@ -42,7 +42,22 @@ export function holdable(el, { mode, seconds, onConfirm, onProgress, onTap, onEn
     onTap?.();
   };
 
+  /*
+   * Auf Touch-Geräten schickt der Browser nach dem Loslassen noch einen Klick an dieselbe
+   * Stelle. Hat die Aktion inzwischen etwas geöffnet oder geschlossen, träfe er das Falsche
+   * (z. B. den Hintergrund des gerade geöffneten Dialogs). Diesen einen Klick schlucken wir.
+   */
+  const swallowNextClick = () => {
+    const stop = (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+    };
+    addEventListener('click', stop, { capture: true, once: true });
+    setTimeout(() => removeEventListener('click', stop, { capture: true }), 700);
+  };
+
   const confirm = () => {
+    swallowNextClick();
     navigator.vibrate?.(40);
     el.classList.add('is-done');
     setTimeout(() => el.classList.remove('is-done'), 400);
