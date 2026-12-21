@@ -215,8 +215,6 @@ export const CATALOG = [
     videos: [
       { id: 'Jtn_CYAJ94s', title: 'Hallo, was machst du? Ein Tag als Polizistin' },
       { id: 'wskI33DOAfk', title: 'Ein Tag mit Polizeipferden' },
-      { id: '2jELAmI0Og4', title: 'Auf Streife mit der Reiterstaffel' },
-      { id: 'yZ08l8ypLZQ', title: 'Der neue Polizeihubschrauber fliegt' },
       { id: '70SSyNPc79E', title: 'Dein großer Tag: Lucas bei der Polizei' },
       { id: 'Hp8S7-WjaCM', title: 'Checker Julian: Der Polizei-Check' },
       { id: 'SyL1GEoNBIM', title: 'Checker Can: Der Blaulicht-Check' },
