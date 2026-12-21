@@ -1,5 +1,5 @@
-import { CATALOG, CUSTOM_COLORS, DEFAULT_CATEGORY_IDS, DEFAULT_SETTINGS, EXTRA_ART_KEYWORDS, HOLD_CHOICES } from './data.js';
-import { ART } from './art.js';
+import { CATALOG, CUSTOM_COLORS, DEFAULT_CATEGORY_IDS, DEFAULT_SETTINGS, HOLD_CHOICES } from './data.js';
+import { ART, isEmojiArt } from './art.js';
 
 /**
  * Speichert nur Abweichungen von den Vorgaben (sichtbare Kategorien, eigene Kategorien,
@@ -44,7 +44,8 @@ function cleanCustom(def) {
   const name = String(def.name ?? '').trim().slice(0, 24);
   if (!name) return null;
   const color = HEX.test(def.color) ? def.color : CUSTOM_COLORS[0];
-  return { name, color, ink: inkFor(color), art: def.art in ART ? def.art : 'tv' };
+  const art = def.art in ART || isEmojiArt(def.art) ? def.art : 'tv';
+  return { name, color, ink: inkFor(color), art };
 }
 
 /** @returns {State} */
@@ -182,6 +183,15 @@ export const store = {
     return id;
   },
 
+  /** Neues Bild für eine eigene Kategorie. @param {string} id @param {string} art */
+  setCategoryArt(id, art) {
+    const def = state.custom[id];
+    const clean = def && cleanCustom({ ...def, art });
+    if (!clean || clean.art !== art) return;
+    def.art = art;
+    save();
+  },
+
   /**
    * Blendet eine Kategorie aus. Eigene Kategorien werden samt Videos gelöscht.
    * Gibt zurück, was zum Rückgängigmachen nötig ist.
@@ -259,7 +269,7 @@ export const store = {
 /* ---------- Kategorie zu einem Namen finden ---------- */
 
 /** Kleinbuchstaben, Umlaute vereinfacht – „Züge“ findet „zug“. @param {string} s */
-const fold = (s) =>
+export const fold = (s) =>
   s
     .toLowerCase()
     .replace(/ä/g, 'a')
@@ -299,12 +309,6 @@ export function matchCatalog(name) {
     if (sc > bestScore) [best, bestScore] = [c, sc];
   }
   return best;
-}
-
-/** Passendes Bild zu einem Namen, sonst der Fernseher. @param {string} name */
-export function matchArt(name) {
-  const extra = Object.entries(EXTRA_ART_KEYWORDS).find(([, kws]) => score(name, kws) > 0);
-  return matchCatalog(name)?.art ?? extra?.[0] ?? 'tv';
 }
 
 /** Schrift weiß oder dunkel, je nachdem was auf der Farbe besser lesbar ist. @param {string} hex */

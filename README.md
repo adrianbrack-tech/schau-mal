@@ -19,7 +19,8 @@ Eine kleine Web-App (PWA) für Kleinkinder: Videos von Hubschraubern, Tieren, Gl
   - Wenn ein Video zu Ende ist: nächstes Video, wiederholen oder anhalten
   - Vollbild beim Start an oder aus
   - Kategorien entfernen (mit Rückgängig) und fertige Kategorien mit einem Tipp hinzufügen, jeweils mit Videos und eigenem Bild
-  - Eigene Kategorie anlegen: Die App erkennt den Namen. „Züge“ schlägt die fertige Kategorie Eisenbahn vor, „Kräne“ bekommt das Bagger-Bild. Für Namen ohne fertige Kategorie fügst du die Videos per Link hinzu.
+  - Eigene Kategorie anlegen: Die App erkennt den Namen. „Züge“ schlägt die fertige Kategorie Eisenbahn vor. Für Namen ohne fertige Kategorie fügst du die Videos per Link hinzu.
+  - Das Bild sucht die App automatisch zum Namen aus: zuerst aus den eigenen Illustrationen („Polizeiauto“ → Polizei), sonst aus rund 1.170 Emojis mit deutschen Suchwörtern, im gleichen Sticker-Stil („Dinos“ → 🦖, „Kräne“ → 🏗️, „Kinderlieder“ → 🎵). Passende Alternativen stehen zur Auswahl. Findet sie nichts, gibt es den Fernseher. Das läuft komplett auf dem Gerät, ohne KI-Dienst und ohne Internet.
   - Eigene YouTube-Links hinzufügen, Videos entfernen (mit Rückgängig), Kategorien und Videos auf den Anfang zurücksetzen
 - Installierbar auf dem Home-Bildschirm. Startet dann ohne Adressleiste und lädt auch bei schwachem Netz sofort.
 - Hell und dunkel, für Handy, Tablet und Computer, mit Tastatur und Screenreader bedienbar.
@@ -70,10 +71,13 @@ js/hold.js            Gesicherte Knöpfe: dreimal tippen oder gedrückt halten (
 js/youtube.js         Hülle um die YouTube IFrame API (Player wird einmal angelegt)
 js/store.js           Speicherung in localStorage, YouTube-Link-Parser
 js/data.js            Katalog aller Kategorien (Farben, Bild, Suchwörter, Videos), Standard-Einstellungen
-js/art.js             SVG-Illustrationen und Symbole
+js/art.js             SVG-Illustrationen, Symbole und Emoji-Bilder
+js/icons.js           Bild zum Kategorie-Namen finden (Illustrationen und Emojis)
+js/emoji-de.js        Emoji-Liste mit deutschen Namen und Suchwörtern (erzeugt, wird erst im Eltern-Bereich geladen)
+tools/build-emoji.mjs Erzeugt js/emoji-de.js aus emojibase-data
 sw.js                 Service Worker (App-Dateien offline, Vorschaubilder im Cache)
 manifest.webmanifest  PWA-Manifest
 fonts/, icons/        Schrift (Fredoka) und App-Symbole
 ```
 
-Reines HTML, CSS und JavaScript (ES-Module), ohne Framework und ohne Build-Werkzeuge. Wer die Standardvideos ändern will, bearbeitet `js/data.js`. Nach Änderungen an Dateien in `sw.js` die Konstante `VERSION` erhöhen, damit installierte Apps die neue Fassung laden.
+Reines HTML, CSS und JavaScript (ES-Module), ohne Framework und ohne Build-Werkzeuge. Nur die Emoji-Liste wird einmalig erzeugt (Anleitung oben in `tools/build-emoji.mjs`). Ihre deutschen Namen und Suchwörter stammen aus [emojibase-data](https://github.com/milesj/emojibase) (MIT-Lizenz), das sie aus Unicode CLDR übernimmt. Enthalten sind Emojis bis Version 14, damit sie auch auf älteren Geräten erscheinen. Wer die Standardvideos ändern will, bearbeitet `js/data.js`. Nach Änderungen an Dateien in `sw.js` die Konstante `VERSION` erhöhen, damit installierte Apps die neue Fassung laden.

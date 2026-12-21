@@ -1,8 +1,9 @@
 import { HOLD_CHOICES } from './data.js';
-import { store, parseYouTubeId, thumb, matchCatalog, matchArt } from './store.js';
+import { store, parseYouTubeId, thumb, matchCatalog } from './store.js';
+import { loadEmoji, suggestIcons, bestIcon } from './icons.js';
 import { holdable } from './hold.js';
 import { createPlayer, STATE } from './youtube.js';
-import { ART, ICONS, artFor } from './art.js';
+import { ART, ICONS, artFor, emojiArt } from './art.js';
 
 {
   const $ = (sel, root = document) => /** @type {HTMLElement} */ (root.querySelector(sel));
@@ -579,6 +580,15 @@ import { ART, ICONS, artFor } from './art.js';
     resetNewCatForm();
     $('#addMsg').textContent = '';
     dlg.showModal();
+    // Emoji-Liste erst jetzt laden; danach Vorschläge und alte Fernseher-Bilder aktualisieren.
+    loadEmoji().then(() => {
+      if (!dlg.open) return;
+      for (const c of store.categories()) {
+        if (c.custom && c.art === 'tv' && bestIcon(c.name) !== 'tv') store.setCategoryArt(c.id, bestIcon(c.name));
+      }
+      renderCatManage();
+      syncNewCatHint();
+    });
   }
 
   function syncSettingsForm() {
@@ -619,11 +629,31 @@ import { ART, ICONS, artFor } from './art.js';
   const newCatName = /** @type {HTMLInputElement} */ ($('#newCatName'));
   const newCatMsg = $('#newCatMsg');
   const newCatBtnLabel = $('#newCatBtn .label');
+  const artChoicesEl = $('#artChoices');
   let artTouched = false;
 
-  $('#artChoices').innerHTML = Object.keys(ART)
-    .map((key) => `<label class="art-choice"><input type="radio" name="newArt" value="${key}"><span>${ART[key]()}</span></label>`)
+  /** @param {string} art @param {string} html */
+  const artChoice = (art, html) =>
+    `<label class="art-choice"><input type="radio" name="newArt" value="${esc(art)}"><span>${html}</span></label>`;
+  const illustrations = Object.keys(ART)
+    .map((key) => artChoice(key, ART[key]()))
     .join('');
+
+  const selectedArt = () =>
+    /** @type {HTMLInputElement | null} */ (artChoicesEl.querySelector('input[name="newArt"]:checked'))?.value ?? 'tv';
+
+  /** Bildauswahl: passende Emojis zum Namen zuerst, dann alle Illustrationen. @param {string} name */
+  function renderArtChoices(name) {
+    const checked = selectedArt();
+    const emoji = suggestIcons(name, 8).filter((a) => a.startsWith('emoji:'));
+    // Ein selbst gewähltes Emoji bleibt stehen, ein automatisch gewähltes wechselt mit dem Namen.
+    if (artTouched && checked.startsWith('emoji:') && !emoji.includes(checked)) emoji.unshift(checked);
+    artChoicesEl.innerHTML =
+      emoji.map((a) => artChoice(a, emojiArt(a.slice(6), a.slice(6)))).join('') +
+      (emoji.length ? '<span class="art-break" aria-hidden="true"></span>' : '') +
+      illustrations;
+    pickArt(checked);
+  }
 
   function renderCatManage() {
     const cats = store.categories();
@@ -695,7 +725,8 @@ import { ART, ICONS, artFor } from './art.js';
 
   /** @param {string} art */
   function pickArt(art) {
-    const radio = /** @type {HTMLInputElement | null} */ (dlg.querySelector(`input[name="newArt"][value="${art}"]`));
+    const radios = /** @type {HTMLInputElement[]} */ ($$('input[name="newArt"]', artChoicesEl));
+    const radio = radios.find((r) => r.value === art) ?? radios.find((r) => r.value === 'tv');
     if (radio) radio.checked = true;
   }
 
@@ -704,7 +735,8 @@ import { ART, ICONS, artFor } from './art.js';
     const name = newCatName.value.trim();
     const match = name ? matchCatalog(name) : undefined;
     const offer = match && !store.category(match.id) ? match : undefined;
-    if (!artTouched) pickArt(name ? matchArt(name) : 'tv');
+    renderArtChoices(name);
+    if (!artTouched) pickArt(name ? bestIcon(name) : 'tv');
     newCatBtnLabel.textContent = offer ? `${offer.name} hinzufügen` : 'Anlegen';
     newCatMsg.dataset.tone = '';
     if (offer) newCatMsg.textContent = `Dafür gibt es fertige Videos: ${offer.name} mit ${countText(offer.videos.length)}.`;
@@ -714,12 +746,13 @@ import { ART, ICONS, artFor } from './art.js';
 
   function resetNewCatForm() {
     newCatForm.reset();
+    pickArt('tv');
     artTouched = false;
     syncNewCatHint();
   }
 
   newCatName.addEventListener('input', syncNewCatHint);
-  $('#artChoices').addEventListener('change', () => (artTouched = true));
+  artChoicesEl.addEventListener('change', () => (artTouched = true));
 
   newCatForm.addEventListener('submit', (e) => {
     e.preventDefault();
@@ -733,8 +766,7 @@ import { ART, ICONS, artFor } from './art.js';
       newCatMsg.dataset.tone = 'good';
       return;
     }
-    const art = /** @type {HTMLInputElement | null} */ (dlg.querySelector('input[name="newArt"]:checked'))?.value ?? 'tv';
-    const id = store.createCategory(name, art);
+    const id = store.createCategory(name, selectedArt());
     if (!id) return;
     resetNewCatForm();
     manageCat = id;

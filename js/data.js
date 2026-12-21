@@ -249,9 +249,6 @@ export const DEFAULT_CATEGORY_IDS = ['heli', 'tiere', 'glocken', 'traktor', 'bag
 /** Farben für eigene Kategorien, der Reihe nach vergeben. */
 export const CUSTOM_COLORS = ['#f15bb5', '#00a6fb', '#9b5de5', '#06a77d', '#ff7f51', '#577590', '#e9b10a', '#d62828'];
 
-/** Suchwörter für Bilder ohne eigene Katalog-Kategorie. */
-export const EXTRA_ART_KEYWORDS = { kind: ['kind', 'kinder', 'moritz', 'junge', 'mädchen', 'baby', 'spielplatz'] };
-
 export const HOLD_CHOICES = [3, 5, 10];
 
 /**

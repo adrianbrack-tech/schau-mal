@@ -1,6 +1,6 @@
 /* Service Worker: App läuft auch bei schlechter Verbindung sofort an.
    YouTube selbst wird nie zwischengespeichert, nur Vorschaubilder. */
-const VERSION = 'schau-mal-v6';
+const VERSION = 'schau-mal-v7';
 const SHELL = [
   './',
   'index.html',
@@ -8,7 +8,9 @@ const SHELL = [
   'js/app.js',
   'js/art.js',
   'js/data.js',
+  'js/emoji-de.js',
   'js/hold.js',
+  'js/icons.js',
   'js/store.js',
   'js/youtube.js',
   'fonts/fredoka-latin.woff2',

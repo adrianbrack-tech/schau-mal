@@ -361,8 +361,42 @@ export const ART = {
   tv,
 };
 
+/**
+ * Was die Illustrationen zeigen (Kleinbuchstaben, Umlaute vereinfacht). Damit bekommt eine
+ * eigene Kategorie wie „Feuerwehrauto“ automatisch das passende Bild.
+ */
+export const ART_KEYWORDS = {
+  heli: ['hubschrauber', 'helikopter', 'heli', 'rettungshubschrauber'],
+  tiere: ['tier', 'kuh', 'kuhe', 'rind', 'bauernhof'],
+  glocken: ['glocke', 'glockenturm', 'kirchturm', 'kirche', 'gelaut'],
+  traktor: ['traktor', 'trecker', 'bulldog'],
+  bagger: ['bagger', 'baustelle', 'baumaschine'],
+  feuerwehr: ['feuerwehr', 'feuerwehrauto', 'loschzug', 'loschfahrzeug'],
+  muell: ['mull', 'mullauto', 'mullabfuhr', 'mullwagen'],
+  zug: ['zug', 'eisenbahn', 'lok', 'lokomotive', 'dampflok', 'bahn'],
+  flugzeug: ['flugzeug', 'flieger', 'flughafen'],
+  schiff: ['schiff', 'dampfer'],
+  polizei: ['polizei', 'polizeiauto', 'streifenwagen'],
+  autos: ['auto'],
+  kind: ['kind', 'moritz', 'junge'],
+  tv: ['fernseh', 'fernsehen', 'tv', 'video', 'film'],
+};
+
+const escAttr = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+/** Nur echte Emojis, keine Zeichen, die HTML verändern könnten. */
+export const isEmojiArt = (art) => /^emoji:(?=\p{Extended_Pictographic})[^\s<>&"'=]{1,16}$/u.test(String(art));
+
+/** Emoji im Sticker-Stil (weißer Rand per CSS), gleiche Fläche wie die Illustrationen. */
+export const emojiArt = (ch, label = '') =>
+  `<svg class="art art-emoji" viewBox="0 0 120 96" role="img" aria-label="${escAttr(label)}" focusable="false">` +
+  `<text x="60" y="50" text-anchor="middle" dominant-baseline="central" font-size="80">${ch}</text></svg>`;
+
 /** Bild für eine Kategorie; unbekannte Namen bekommen den Fernseher. */
-export const artFor = (/** @type {{ art?: string }} */ cat) => (ART[cat?.art ?? ''] ?? ART.tv)();
+export const artFor = (/** @type {{ art?: string, name?: string }} */ cat) => {
+  const art = cat?.art ?? '';
+  if (isEmojiArt(art)) return emojiArt(art.slice(6), cat.name ?? '');
+  return (ART[art] ?? ART.tv)();
+};
 
 /** Kleine UI-Symbole, Strichstärke 2.4 auf 24×24. */
 const icon = (d, fill = false) =>
